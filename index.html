@@ -1,7 +1,748 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Калькулятор фасок CNC</title><style>*{box-sizing:border-box}body{background:#101112;color:#eee;font:16px system-ui;margin:0;padding:24px}main{max-width:850px;margin:auto;background:#1b1c1e;border:1px solid #414348;border-radius:18px;padding:24px}h1{font-size:25px;margin:0 0 22px}label{display:block;color:#ccc;font-size:14px}input,select{width:100%;background:#252629;color:#fff;border:1px solid #555;border-radius:10px;padding:11px;font:inherit;margin:6px 0 16px}input[type=range]{accent-color:#44c980;padding:0} .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.result{font-size:26px;font-weight:700;margin-top:8px}.green{color:#4bd38b}svg{display:block;width:100%;height:300px;max-height:none;overflow:visible}small{color:#aaa;line-height:1.5;display:block}button{background:#303236;color:white;border:1px solid #555;border-radius:9px;padding:10px 16px;cursor:pointer}hr{border:0;border-top:1px solid #444;margin:20px 0}@media(max-width:550px){body{padding:8px}main{padding:14px}.grid{gap:10px}.result{font-size:21px}svg{height:240px}.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}</style><main><p id="status" style="color:#ffd080;font-size:13px">Предпросмотр: показан исходный расчёт 30 / 29,85 / 16°. Если эта надпись не исчезает, JavaScript заблокирован и значения не обновляются.</p><h1>Калькулятор наружной фаски</h1><label>Тип заготовки<select id="type"><option value="hex">Шестигранник</option><option value="round">Круглая заготовка</option></select></label><div class="grid"><label id="sl">Размер под ключ, мм<input id="s" inputmode="decimal" value="30"></label><label>Диаметр фаски, мм<input id="d" inputmode="decimal" value="29,85"></label></div><div class="grid"><label>Угол, градусы<input id="a" inputmode="decimal" value="16"></label><label>Отсчёт угла<select id="mode"><option value="face">От торца</option><option value="axis">От оси Z</option></select></label></div><input id="range" type="range" min="0.1" max="89.9" step="0.1" value="16" aria-label="Угол фаски"><svg xmlns="http://www.w3.org/2000/svg" width="620" height="300" viewBox="0 0 620 300" role="img" aria-label="Разрез наружной фаски"><path id="shape" d="M80 55 H322 L330 82 V250 H80 Z" fill="#292e35" stroke="#8190a3" stroke-width="2"/><path d="M35 250 H590" stroke="#999" stroke-dasharray="8 5"/><text x="420" y="270" fill="#bbb" font-size="15">Ось Z</text><path id="ref" d="M330 45 V82" stroke="#aaa" stroke-dasharray="5 4"/><path id="edge" d="M322 55 L330 82" stroke="#4bd38b" stroke-width="4"/><path id="dim" d="M322 32 V48 M330 32 V48 M322 40 H330" stroke="#ddd" fill="none"/><text id="zt" x="370" y="25" fill="#eee" font-size="17">ΔZ = 0.687 мм</text><text id="at" x="400" y="120" fill="#4bd38b" font-size="17">16° от торца</text><text id="dt" x="40" y="25" fill="#eee" font-size="15">Ø 34.641</text></svg><hr><div id="error" style="color:#ff9999" role="alert"></div><div class="grid"><div><small>Наружный диаметр / по вершинам</small><div class="result" id="outer">34.641 мм</div></div><div><small>Осевой размер фаски |ΔZ|</small><div class="result green" id="depth">0.687 мм</div></div><div><small>Радиальный перепад ΔR</small><div class="result" id="rad">2.396 мм</div></div><div><small>Перепад X (диаметральный)</small><div class="result" id="dx">4.791 мм</div></div></div><hr><button id="reset">Сбросить</button><p><small>Геометрический расчёт идеального конуса по максимальному диаметру. Для шестигранника фаска прерывистая; размер по вершинам не равен размеру под ключ. Схема масштабируется для читаемости. Компенсация радиуса пластины, привязки и безопасные перемещения не учитываются. Это не готовые координаты УП.</small></p></main><noscript><p>Для динамического расчёта откройте файл в браузере с JavaScript, а не в предпросмотре файлов.</p></noscript><script>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111418">
+<title>CNC — универсальный калькулятор</title>
+<style>
+:root{color-scheme:dark;--bg:#111418;--panel:#1b2027;--border:#36414d;--fg:#f0f4f8;--muted:#adb9c6;--accent:#62dea5;--warn:#ffd295}
+*{box-sizing:border-box}html{min-width:0}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif}main{max-width:1000px;margin:auto;padding:22px 16px 40px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}h1{font-size:clamp(23px,4vw,32px);line-height:1.15;margin:0}h2{font-size:21px;margin:0 0 14px}h3{font-size:16px;margin:0 0 10px}p{margin:6px 0 12px}.sub,small{color:var(--muted);font-size:13px;line-height:1.45}.version{color:var(--accent);font:600 13px monospace;white-space:nowrap}nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}button{background:#252c34;color:var(--fg);border:1px solid var(--border);border-radius:9px;font:inherit;font-size:14px;font-weight:600;padding:11px 13px;cursor:pointer;min-height:44px;touch-action:manipulation}button.active,button[aria-selected="true"]{background:#164336;border-color:#408c6e;color:#c7ffe4}button:focus-visible,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:20px;margin-bottom:14px} [hidden]{display:none!important}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:block;font-size:13px;color:var(--muted);font-weight:600;min-width:0}.full{grid-column:1/-1}input,select{display:block;width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;background:#11171e;color:var(--fg);font:16px/1.3 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;padding:11px 10px;margin-top:6px;min-height:44px}input[type=range]{min-height:28px;padding:0;accent-color:var(--accent);background:transparent;border:0}input:disabled{opacity:.55}.result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}.metric{border:1px solid var(--border);border-radius:9px;padding:12px;background:#141a20;min-width:0;overflow-wrap:anywhere}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font:700 clamp(18px,3.5vw,25px)/1.15 ui-monospace,SFMono-Regular,Consolas,monospace;margin-top:5px;letter-spacing:-.6px}.metric.primary strong{color:var(--accent)}.error{color:#ffb4a7;font-size:14px;min-height:0;margin-top:10px}.notice{color:var(--warn);font-size:13px;border-left:3px solid #bb894d;padding:8px 10px;background:#32291f;border-radius:4px;margin-top:12px}.draw{background:#10161c;border:1px solid var(--border);border-radius:11px;padding:9px;margin-top:14px}.draw svg{display:block;width:100%;height:auto;min-height:170px;max-height:310px}.chartcap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 6px}.coord{margin-top:14px;width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}.coord th,.coord td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.coord th{font-size:12px;color:var(--muted)}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}.formula{margin-top:12px;padding:10px 12px;border-radius:8px;background:#141a20;color:var(--muted);font-size:13px}.split{display:grid;grid-template-columns:1fr 1fr;gap:15px}.subgrid{border-top:1px solid var(--border);margin-top:15px;padding-top:15px}.copymsg{color:var(--accent);font-size:13px}footer{font-size:12px;color:var(--muted);text-align:center;padding:4px 5px}#jswarning{margin-bottom:12px}#presetHint{margin:9px 0 12px}a{color:var(--accent)}@media(max-width:600px){main{padding:13px 9px 28px}.panel{padding:14px}.grid,.split{gap:9px}.split{grid-template-columns:1fr}.metric{padding:9px}header{padding:0 3px}nav button{flex:1 1 auto;padding:9px 10px}.draw{padding:5px}.coord{font-size:13px}h2{font-size:19px}.field{font-size:12px}select,input{padding:10px 7px}.result{gap:7px}.metric strong{font-size:clamp(17px,4.7vw,22px)}}@media(max-width:350px){.grid{grid-template-columns:1fr}.result{grid-template-columns:1fr 1fr}.coord{font-size:12px}}
+.ncCode{display:block;width:100%;font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;background:#10161c;color:#d9efdf;border:1px solid #38434d;border-radius:8px;padding:10px;resize:vertical;min-height:92px}
+</style>
+</head>
+<body><main>
+<header><h1>CNC Калькулятор</h1><span class="version">V 7.0</span></header>
+<div class="panel" style="padding:12px 14px;margin-bottom:14px"><div class="grid">
+<label class="field full">Стойка для всех разделов<select id="tcController"><option value="fanuc">FANUC — токарная, система A, G76 в 2 строки</option><option value="haas">HAAS — токарная, G76 в 1 строку</option></select></label>
+<label class="field">Точность координат в коде<select id="ncPrec"><option value="3">0,001 мм</option><option value="4">0,0001 мм</option></select></label>
+<label class="field">Подача для фасок / конусов / радиусов, мм/об<input id="ncFeed" value="" placeholder="по карте инструмента" inputmode="decimal"></label>
+</div><p class="sub" id="ncGlobalNote"></p><p class="sub">Фрагменты предполагают G21, X в диаметрах, абсолютные X/Z, активный инструмент, проверенные привязки. Переходы к исходной точке, безопасный отвод, СОЖ, вращение и зажимы не генерируются. Сверьте формат системы A у FANUC и настройки HAAS.</p></div>
+<div class="notice" id="jswarning">Для расчётов нужен JavaScript. Если эта надпись остаётся, откройте сайт в Safari или другом браузере, а не системный предпросмотр файла.</div>
+<nav aria-label="Разделы">
+<button data-tab="chamfer" aria-selected="true">Фаски</button><button data-tab="cone">Конусы / XZ</button><button data-tab="radius">Радиусы</button><button data-tab="drill">Сверление / отрезка</button><button data-tab="threadcalc">Резьба / допуски</button><button data-tab="thread">Заход / выход резьбы</button><button data-tab="screw">Саморезы / винтовая канавка</button><button data-tab="speed">Обороты / подачи</button>
+</nav>
+<section class="panel" id="chamfer">
+<h2>Универсальная фаска</h2>
+<div class="grid">
+<label class="field full">Тип детали / фаски<select id="cType">
+<option value="hex">Гайка / шестигранник — наружная</option>
+<option value="hole">Гайка / втулка — внутренняя (в т.ч. задняя)</option>
+<option value="round">Вал / втулка — наружная круглая</option>
+<option value="head">Болт — фаска шестигранной головки</option>
+<option value="tip">Болт — заходная фаска стержня</option>
+<option value="shoulder">Болт / вал — скос перехода под головкой, у уступа</option>
+</select></label>
+</div><p class="sub" id="presetHint"></p>
+<div class="grid">
+<label class="field full">Что найти<select id="cSolve"><option value="z">Глубину по Z (два диаметра + угол)</option><option value="d">Диаметр на торце (диаметр тела + глубина + угол)</option><option value="a">Угол (два диаметра + глубина)</option><option value="dr">Диаметр по радиальной ширине фаски + угол</option><option value="s">Фаска до размера под ключ S (только шестигранник)</option></select></label>
+<label class="field"><span id="cBodyLabel">Размер под ключ S, мм</span><input id="cBody" value="30" inputmode="decimal"></label>
+<label class="field" id="cFaceField">Диаметр на торце, мм<input id="cFace" value="29,85" inputmode="decimal"></label>
+<label class="field" id="cAngField">Угол, °<input id="cAng" value="16" inputmode="decimal"></label>
+<label class="field">Как указан угол<select id="cRef">
+<option value="face">От торца</option><option value="axis">От оси Z (острый)</option><option value="cone">Полный угол конуса (2 × к Z)</option><option value="reflex">Внешний угол конуса (360° − полный)</option><option value="supp">Тупой угол с осью (180° − острый)</option>
+</select></label>
+<label class="field" id="cWidthField" hidden>Ширина фаски по радиусу, мм<input id="cWidth" value="0,5" inputmode="decimal"></label><label class="field" id="cLenField" hidden>Глубина |ΔZ|, мм<input id="cLen" value="0,7" inputmode="decimal"></label>
+<label class="field full" id="cSliderField"><span class="sub">Угол ползунком</span><input type="range" id="cSlider" min="0.1" max="89.9" step="0.1" value="16"></label>
+<label class="field full">Положение фаски / система Z<select id="cPlane"><option value="front">Передний торец: Z0, в деталь Z−</option><option value="rear">Задний торец: Z−L, в деталь Z+</option><option value="custom">Произвольная плоскость Z</option></select></label>
+<label class="field" id="cThField">Толщина / длина L, мм<input id="cTh" value="8" inputmode="decimal"></label>
+<label class="field" id="cZField" hidden>Z плоскости, мм<input id="cZ" value="-5" inputmode="decimal"></label>
+<label class="field" id="cDirField" hidden>От плоскости к телу детали<select id="cDir"><option value="-1">Z уменьшается (−)</option><option value="1">Z увеличивается (+)</option></select></label>
+<label class="field">Точность вывода<select id="cPrec"><option value="3">0,001 мм</option><option value="4">0,0001 мм</option><option value="2">0,01 мм</option></select></label>
+</div>
+<div class="sub" id="cAngleHint"></div><p class="sub">Для болта, когда X на торце неизвестен, выберите «Диаметр на торце» и задайте глубину или выберите расчёт по радиальной ширине. Одного угла для определения диаметра недостаточно.</p>
+<div class="error" id="cError" role="alert"></div>
+<div id="cOut">
+<div class="draw"><svg id="cSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 224" width="360" height="224" role="img" aria-label="Увеличенный осевой разрез фаски"></svg><div class="chartcap"><span>Увеличенный осевой разрез (X/2 и Z)</span><span style="color:var(--accent)">Зелёная линия — фаска</span></div></div>
+<div class="result" id="cMetrics"></div>
+<table class="coord"><thead><tr><th>Точка</th><th>X, диаметр</th><th>Z, мм</th></tr></thead><tbody id="cCoords"></tbody></table>
+<div class="formula" id="cStart"></div><div id="cNote"></div>
+<details class="subgrid" open><summary style="cursor:pointer;font-weight:700">Радиус вершины и коррекции фаски</summary>
+<div class="grid" style="margin-top:12px">
+<label class="field full">Как учитывать вершину<select id="cComp"><option value="nom">Контур + ручные поправки</option><option value="center">Сместить на радиус к свободной стороне (центр вершины)</option></select></label>
+<label class="field">Радиус вершины r, мм<input id="cNose" value="0" inputmode="decimal"></label>
+<label class="field">Поправка X, мм по диаметру<input id="cOffX" value="0" inputmode="decimal"></label>
+<label class="field">Поправка Z, мм<input id="cOffZ" value="0" inputmode="decimal"></label>
+</div><p class="sub">В режиме центра рассчитываются точки центра круговой вершины. Поправки X/Z добавляются к ним со знаком; для перехода к иной точке привязки внесите измеренное смещение от центра. Режим контура позволяет учесть поправки вручную или применять штатную компенсацию отдельно. Не складывайте ручное смещение с G41/G42 повторно.</p>
+<div id="cCompErr" class="error"></div><div id="cCompOut"><table class="coord"><thead><tr><th>Точка с учётом настроек</th><th>X</th><th>Z</th></tr></thead><tbody id="cCompRows"></tbody></table><p id="cCompInfo" class="sub"></p></div>
+</details><div class="formula" id="cFormula"></div><div class="actions"><button id="cReverse">Поменять A / B в списке</button><button id="cCopy">Копировать номинальные координаты</button><button id="cReset">Сбросить</button><span class="copymsg" id="copyStatus" aria-live="polite"></span></div>
+</div><small>Координаты номинального контура приведены отдельно от расчётных смещений инструмента. Проверяйте доступ резца, переходы к соседним поверхностям и привязку инструмента.</small>
+<div class="subgrid"><h3>Фрагмент G01 — фаска</h3><div class="grid"><label class="field">Координаты для кода<select id="ncCPath"><option value="nom">Номинальные точки</option><option value="comp">Точки с поправками/центром</option></select></label><label class="field">Направление<select id="ncCDir"><option value="BA">От торца B к телу A</option><option value="AB">От тела A к торцу B</option></select></label></div><p class="sub" id="ncCNote" aria-live="polite"></p><div id="ncCOut" hidden><textarea id="ncCCode" readonly rows="5" aria-label="Фрагмент G01 — фаска" class="ncCode"></textarea><div class="actions"><button type="button" id="ncCCopy">Копировать фрагмент</button><span class="sub" id="ncCStatus"></span></div></div></div>
+</section>
+
+<section class="panel" id="cone" hidden>
+<h2>Конус и наклонная линия по двум точкам</h2><p class="sub">Для ступенчатых деталей, конусов, переходов и произвольных прямых скосов. X вводится в диаметрах.</p>
+<div class="grid"><label class="field full">Что найти<select id="kSolve"><option value="angle">Угол и длину по двум точкам</option><option value="z">Z₂ по X₁, Z₁, X₂ и углу</option><option value="x">X₂ по X₁, Z₁, Z₂ и углу</option></select></label><label class="field">X₁, мм<input id="kX1" value="30" inputmode="decimal"></label><label class="field">Z₁, мм<input id="kZ1" value="0" inputmode="decimal"></label><label class="field" id="kX2F">X₂, мм<input id="kX2" value="20" inputmode="decimal"></label><label class="field" id="kZ2F">Z₂, мм<input id="kZ2" value="-10" inputmode="decimal"></label><label class="field" id="kAField" hidden>Острый угол к Z, °<input id="kA" value="30" inputmode="decimal"></label><label class="field" id="kSignF" hidden>Направление неизвестной координаты<select id="kSign"><option value="-1">Уменьшается (−)</option><option value="1">Увеличивается (+)</option></select></label></div>
+<div class="error" id="kError"></div><div id="kOut"><div class="draw"><svg id="kSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 224" width="360" height="224"></svg><div class="chartcap"><span>Линия контура, оси Z и X/2</span></div></div><div class="result" id="kMetrics"></div><table class="coord"><thead><tr><th>Точка</th><th>X</th><th>Z</th></tr></thead><tbody id="kCoords"></tbody></table></div><div class="formula">tan θ = |ΔX| / (2 × |ΔZ|). Конусность = |ΔX| / |ΔZ|. Длина линии = √((ΔX/2)² + ΔZ²).</div>
+<div class="subgrid"><h3>Фрагмент G01 — конус</h3><p class="sub" id="ncKNote" aria-live="polite"></p><div id="ncKOut" hidden><textarea id="ncKCode" readonly rows="5" aria-label="Фрагмент G01 — конус" class="ncCode"></textarea><div class="actions"><button type="button" id="ncKCopy">Копировать фрагмент</button><span class="sub" id="ncKStatus"></span></div></div></div>
+</section>
+
+<section class="panel" id="radius" hidden>
+<h2>Радиусы и скругления</h2>
+<div class="grid"><label class="field full">Расчёт<select id="rMode"><option value="points">Скругление между двумя линиями — точки X/Z по R</option><option value="fillet">Скругление угла — отступы касания по R</option><option value="arc">Дуга через две точки X/Z и радиус R</option><option value="sag">Радиус по хорде и высоте сегмента</option></select></label></div>
+<div class="grid subgrid" id="rPoints"><label class="field">X₁ первой линии<input id="rpX1" value="20" inputmode="decimal"></label><label class="field">Z₁ первой линии<input id="rpZ1" value="0" inputmode="decimal"></label><label class="field">X вершины угла<input id="rpXV" value="30" inputmode="decimal"></label><label class="field">Z вершины угла<input id="rpZV" value="0" inputmode="decimal"></label><label class="field">X₂ второй линии<input id="rpX2" value="30" inputmode="decimal"></label><label class="field">Z₂ второй линии<input id="rpZ2" value="-10" inputmode="decimal"></label><label class="field full">Требуемый радиус R, мм<input id="rpR" value="2" inputmode="decimal"></label></div>
+<p class="sub" id="rpHelp">Укажите последовательность из трёх точек: точка на первой прямой, теоретическая острая вершина угла, точка на второй прямой. Калькулятор найдёт точки касания A и B на прямых и центр дуги.</p>
+<div class="grid subgrid" id="rFillet"><label class="field">Радиус R, мм<input id="rR" value="1" inputmode="decimal"></label><label class="field">Угол между лучами, °<input id="rA" value="90" inputmode="decimal"></label></div>
+<div class="grid subgrid" id="rArc" hidden><label class="field">X₁<input id="rX1" value="20" inputmode="decimal"></label><label class="field">Z₁<input id="rZ1" value="0" inputmode="decimal"></label><label class="field">X₂<input id="rX2" value="24" inputmode="decimal"></label><label class="field">Z₂<input id="rZ2" value="-2" inputmode="decimal"></label><label class="field">Радиус R, мм<input id="rRA" value="3" inputmode="decimal"></label><label class="field">Центр относительно A→B<select id="rSide"><option value="1">Слева от хорды</option><option value="-1">Справа от хорды</option></select></label></div>
+<div class="grid subgrid" id="rSag" hidden><label class="field">Хорда c, мм<input id="rC" value="8" inputmode="decimal"></label><label class="field">Высота сегмента h, мм<input id="rH" value="2" inputmode="decimal"></label></div>
+<div class="error" id="rError"></div><div id="rOut"><div class="draw"><svg id="rSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 224" width="360" height="224"></svg></div><div class="result" id="rMetrics"></div></div>
+<div id="rpResult"><h3 style="margin-top:14px">Координаты скругления</h3><table class="coord"><thead><tr><th>Точка</th><th>X (диаметр)</th><th>Z</th></tr></thead><tbody id="rpRows"></tbody></table><details class="subgrid" open><summary style="cursor:pointer;font-weight:700">Компенсация радиуса вершины</summary><div class="grid" style="margin-top:12px"><label class="field full">Путь центра вершины<select id="rpComp"><option value="0">Номинальный контур + ручные поправки</option><option value="1">Дальше от центра дуги: R + r</option><option value="-1">Ближе к центру дуги: R − r</option></select></label><label class="field">Радиус вершины r, мм<input id="rpNose" value="0" inputmode="decimal"></label><label class="field">Поправка X по диаметру, мм<input id="rpOffX" value="0" inputmode="decimal"></label><label class="field">Поправка Z, мм<input id="rpOffZ" value="0" inputmode="decimal"></label></div><p class="sub">Выберите сторону, на которой находится центр вершины резца. Для R − r требуется r &lt; R. Введите поправки от центра к фактической точке привязки; не дублируйте их машинной компенсацией.</p><div class="error" id="rpCompErr"></div><div id="rpCompOut"><table class="coord"><thead><tr><th>С учётом настроек</th><th>X</th><th>Z</th></tr></thead><tbody id="rpCompRows"></tbody></table><p class="sub" id="rpCompInfo"></p></div></details></div><small>Радиус — физическое расстояние в плоскости Z и X/2. Для дуги выбирается меньшая дуга. Центр указан геометрически, без выбора G02/G03 или формата I/K.</small>
+<div class="subgrid"><h3>Фрагмент G02 / G03 — радиус</h3><div class="grid"><label class="field">Координаты для кода<select id="ncRPath"><option value="nom">Номинальные точки</option><option value="comp">Точки с поправками/центром</option></select></label><label class="field">Направление<select id="ncRDir"><option value="AB">A → B</option><option value="BA">B → A</option></select></label></div><p class="sub" id="ncRNote" aria-live="polite"></p><div id="ncROut" hidden><textarea id="ncRCode" readonly rows="5" aria-label="Фрагмент G02 / G03 — радиус" class="ncCode"></textarea><div class="actions"><button type="button" id="ncRCopy">Копировать фрагмент</button><span class="sub" id="ncRStatus"></span></div></div></div>
+</section>
+
+<section class="panel" id="drill" hidden>
+<h2>Сверление и отрезка</h2><div class="split">
+<div><h3>Сверло с конической вершиной</h3><div class="grid"><label class="field">Ø сверла, мм<input id="dD" value="20,5" inputmode="decimal"></label><label class="field">Полный угол вершины, °<input id="dA" value="118" inputmode="decimal"></label><label class="field">Глубина полного Ø, мм<input id="dL" value="10" inputmode="decimal"></label><label class="field">Запас по глубине, мм<input id="dExtra" value="0" inputmode="decimal"></label><label class="field">Z начала отверстия<input id="dZ" value="0" inputmode="decimal"></label><label class="field">Направление Z<select id="dSign"><option value="-1">−Z</option><option value="1">+Z</option></select></label></div><div class="error" id="dError"></div><div class="result" id="dMetrics"></div><div class="formula">Высота вершины = Ø / (2 × tan(α/2)). Для привязки по полному диаметру высоту вершины повторно не прибавляют.</div></div>
+<div><h3>Отрезная пластина</h3><div class="grid"><label class="field">Длина детали, мм<input id="pL" value="8" inputmode="decimal"></label><label class="field">Ширина пластины, мм<input id="pW" value="2" inputmode="decimal"></label><label class="field">Припуск после отрезки<input id="pQ" value="0" inputmode="decimal"></label><label class="field">Z чистого торца<input id="pZ" value="0" inputmode="decimal"></label><label class="field full">Как направлена ось в пруток<select id="pSign"><option value="-1">−Z</option><option value="1">+Z</option></select></label></div><div class="error" id="pError"></div><div class="result" id="pMetrics"></div><div class="formula">Три значения Z для разных точек привязки одной прямой пластины. Выбирать только фактическую привязку. Припуск сзади включён в длину до прорези.</div></div>
+</div><div class="subgrid"><h3>Сверление — фрагмент</h3><div class="grid"><label class="field">Метод<select id="ncDMode"><option value="line">Прямой G01</option><option value="peck">Сверление с дроблением стружки</option></select></label><label class="field">Подача, мм/об<input id="ncDFeed" value="" placeholder="по карте" inputmode="decimal"></label><label class="field">Z подхода / R-плоскость<input id="ncDStart" value="" placeholder="ввести безопасный Z" inputmode="decimal"></label><label class="field">Шаг сверления, мм<input id="ncDPeck" value="" placeholder="для цикла" inputmode="decimal"></label><label class="field">Отскок FANUC G74, мм<input id="ncDReturn" value="" placeholder="для G74" inputmode="decimal"></label><label class="field">Привязка сверла<select id="ncDRef"><option value="tip">По острию</option><option value="full">По полному Ø</option></select></label></div><p class="sub" id="ncDNote" aria-live="polite"></p><div id="ncDOut" hidden><textarea id="ncDCode" readonly rows="5" aria-label="Сверление — фрагмент" class="ncCode"></textarea><div class="actions"><button type="button" id="ncDCopy">Копировать фрагмент</button><span class="sub" id="ncDStatus"></span></div></div></div><div class="subgrid"><h3>Отрезка / радиальная канавка — фрагмент</h3><div class="grid"><label class="field">Операция<select id="ncPMode"><option value="line">Отрезка / канавка одним радиальным проходом (G01)</option><option value="peck">Радиальная канавка с дроблением (G75)</option></select></label><label class="field">Привязка кромки<select id="ncPRef"><option value="part">Со стороны детали</option><option value="mid">По центру</option><option value="bar">Со стороны прутка</option></select></label><label class="field">Фактический наружный Ø<input id="ncPStock" value="" placeholder="ввести" inputmode="decimal"></label><label class="field">X подхода (диаметр)<input id="ncPStart" value="" placeholder="ввести" inputmode="decimal"></label><label class="field">X дна / конца резания<input id="ncPEnd" value="" placeholder="ввести" inputmode="decimal"></label><label class="field">Подача, мм/об<input id="ncPFeed" value="" placeholder="по карте" inputmode="decimal"></label><label class="field">Радиальный шаг G75, мм<input id="ncPPeck" value="" placeholder="для G75" inputmode="decimal"></label><label class="field">Радиальный отскок FANUC, мм<input id="ncPReturn" value="" placeholder="для G75" inputmode="decimal"></label></div><p class="sub" id="ncPNote" aria-live="polite"></p><div id="ncPOut" hidden><textarea id="ncPCode" readonly rows="5" aria-label="Отрезка / радиальная канавка — фрагмент" class="ncCode"></textarea><div class="actions"><button type="button" id="ncPCopy">Копировать фрагмент</button><span class="sub" id="ncPStatus"></span></div></div></div>
+</section>
+
+<section class="panel" id="threadcalc" hidden>
+<h2>Резьба по допускам — X и проходы</h2>
+<div class="grid">
+<label class="field full">Тип резьбы<select id="tcType"><option value="internal">Внутренняя — гайка / втулка</option><option value="external">Наружная — болт / вал</option></select></label>
+<label class="field full">Стандарт / семейство<select id="tcStd"><option value="gost">Метрическая • ГОСТ 24705 / 16093-2004</option><option value="iso">Метрическая • ISO 965-1:2013</option><option value="metriccustom">Метрическая • свои допуски</option><option value="un">UNC / UNF / UNEF / UNS (60°)</option><option value="bsp">G / BSPP / R / BSPT (55°)</option><option value="npt">NPT / NPTF (60°)</option><option value="whit">BSW / BSF (55°)</option><option value="tr">Tr (30°)</option><option value="acme">ACME (29°)</option><option value="other">Упорная / специальная / иной профиль</option></select></label>
+
+<label class="field">Номинальный Ø, мм<input id="tcD" value="12" inputmode="decimal"></label>
+<label class="field">Шаг P или TPI<input id="tcP" value="1,75" inputmode="decimal"></label>
+<label class="field">Единицы шага<select id="tcUnit"><option value="mm">мм</option><option value="tpi">Ниток на дюйм (TPI)</option></select></label>
+<label class="field">Фактический Ø отверстия / стержня<input id="tcStock" value="10,25" inputmode="decimal"></label>
+<label class="field">Зазор подхода по радиусу, мм<input id="tcClearance" value="0,25" inputmode="decimal"></label>
+<label class="field">Число заходов<input id="tcN" value="1" inputmode="numeric"></label>
+<label class="field">Направление<select id="tcHand"><option value="right">Правая</option><option value="left">Левая</option></select></label>
+</div>
+<div id="tcAuto" class="subgrid"><h3>Поля допусков</h3><div class="grid">
+<label class="field">Средний Ø (D₂ / d₂)<select id="tcPitchClass"><option value="6H">6H</option></select></label>
+<label class="field">Диаметр вершин (D₁ / d)<select id="tcCrestClass"><option value="6H">6H</option></select></label>
+</div><p id="tcClassHint" class="sub"></p><p class="sub">Составной класс 5H6H: первое поле — 5H, второе — 6H. Доступные в стандарте степени и буквы выбираются в списках.</p></div>
+<div id="tcManual" class="subgrid" hidden><h3>Размеры по чертежу / таблице</h3><p class="sub">Не вводите размер трубы в дюймах как фактический Ø. Для трубной резьбы укажите реальный диаметр и границы в контрольной плоскости. Все размеры в мм.</p><div class="grid">
+<label class="field">Класс / обозначение (справочно)<input id="tcManualClass" placeholder="например 2B, 3A, G 1/2 A"></label>
+<label class="field">Угол симметричного профиля, °<input id="tcAngle" value="60" inputmode="decimal"></label>
+<label class="field">Средний Ø минимум<input id="tcMin" value="" inputmode="decimal"></label>
+<label class="field">Средний Ø максимум<input id="tcMax" value="" inputmode="decimal"></label>
+<label class="field">Ø вершин минимум<input id="tcCMin" value="" inputmode="decimal"></label>
+<label class="field">Ø вершин максимум<input id="tcCMax" value="" inputmode="decimal"></label>
+<label class="field full">Форма<select id="tcShape"><option value="cyl">Цилиндрическая</option><option value="taper">Коническая</option></select></label>
+</div><div id="tcTaper" class="grid" hidden>
+<label class="field">Z контрольной плоскости<input id="tcZref" value="0" inputmode="decimal"></label>
+<label class="field">ΔX/ΔZ (диаметральный, со знаком)<input id="tcSlope" value="" placeholder="по чертежу" inputmode="decimal"></label>
+<label class="field">Z начала резьбы<input id="tcZ1" value="0" inputmode="decimal"></label>
+<label class="field">Z конца резьбы<input id="tcZ2" value="-10" inputmode="decimal"></label>
+</div></div>
+<div class="subgrid"><h3>Пластина и глубина резания</h3><div class="grid">
+<label class="field full">Метод расчёта X<select id="tcMethod"><option value="basic">Базовая геометрия ISO 60° (приближённо)</option><option value="v">Симметричная V-пластина с радиусом</option><option value="offset">Расстояние от среднего Ø до точки кромки по карте</option><option value="cal">По пробной детали и измеренному среднему Ø</option></select></label>
+<label id="tcRadiusLabel" class="field full" hidden>Радиус вершины V-пластины, мм<input id="tcRadius" value="" inputmode="decimal"></label>
+<label id="tcOffsetLabel" class="field full" hidden>Расстояние по радиусу от среднего Ø до дна, мм<input id="tcOffset" value="" inputmode="decimal"></label>
+<div id="tcCal" class="grid full" hidden><label class="field">X пробного последнего прохода (до новой поправки)<input id="tcTrialX" value="" inputmode="decimal"></label><label class="field">Измеренный средний Ø<input id="tcTrialMid" value="" inputmode="decimal"></label></div>
+<label class="field">Цель внутри поля (%) от min к max<input id="tcTarget" value="50" inputmode="decimal"></label>
+<label class="field">Поправка привязки X, мм (диаметр)<input id="tcCorr" value="0" inputmode="decimal"></label>
+<label class="field">Макс. глубина чернового прохода (радиус)<input id="tcCap" value="0,16" inputmode="decimal"></label>
+<label class="field">Чистовой припуск (радиус)<input id="tcFinish" value="0,05" inputmode="decimal"></label>
+<label class="field full">Число черновых проходов (пусто = авто)<input id="tcCount" value="" inputmode="numeric"></label>
+</div><p class="sub">Глубина первого прохода и чистовой припуск — пример, не режим резания. Уточните по пластине, материалу, диаметру и жёсткости. X — координата в диаметрах. Поправка привязки сдвигает все X; не подменяет износ или фактический размер.</p></div>
+<div class="error" id="tcError" aria-live="polite"></div>
+<div id="tcResult" hidden>
+<div class="result" id="tcLimits"></div><p class="notice" id="tcWarn"></p>
+<div class="result" id="tcMetrics"></div><div class="error" id="tcApproachError"></div><div id="tcApproachOut"><div class="result" id="tcApproachMetrics"></div><p class="sub">X подхода — от фактического диаметра с заданным радиальным зазором. Это зазор только вершины пластины, не проверка державки или цанги.</p></div>
+<div class="draw"><svg id="tcSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 146" width="360" height="146"></svg></div>
+<h3 style="margin-top:16px">Расчётная последовательность отдельных проходов (не траектория G76)</h3><table class="coord"><thead><tr><th>Проход</th><th>X в плоскости отсчёта</th><th>Съём за проход, радиус</th><th>X в конце конуса</th></tr></thead><tbody id="tcRows"></tbody></table>
+<div class="formula" id="tcFanuc"></div>
+<div class="subgrid" id="tcCyclePanel">
+<h3>Резьбовой цикл G76</h3>
+<p class="sub">Однозаходная цилиндрическая резьба, X в диаметрах, G21 (мм). Вводите реальные Z точки старта цикла и конца цикла с учётом захода, канавки и выхода. Код ниже — фрагмент для проверки и вставки в проверенную УП, без движения на начальную точку и команд шпинделя.</p>
+<div class="grid">
+<label class="field">Z старта цикла<input id="tcCycleZStart" value="" placeholder="например 3" inputmode="decimal"></label>
+<label class="field">Z конца цикла<input id="tcCycleZEnd" value="" placeholder="по детали" inputmode="decimal"></label>
+<p class="sub full">Разрешение X/Z и P/Q берётся из общего выбора точности в шапке. Подтвердите, что стойка использует этот формат.</p>
+<label class="field">Мин. глубина прохода, радиус<input id="tcCycleMin" value="0,05" inputmode="decimal"></label>
+<label class="field">Первый съём, радиус (пусто = авто)<input id="tcCycleFirst" value="" inputmode="decimal"></label>
+<label class="field">Угол пластины для цикла<select id="tcCycleAngle"><option value="auto">Авто по профилю</option><option value="0">0° (радиальная подача, если поддерживается)</option><option value="29">29°</option><option value="30">30°</option><option value="55">55°</option><option value="60">60°</option><option value="80">80°</option></select></label>
+<div class="grid full" id="tcFanucOptions"><label class="field">Чистовые повторения<select id="tcFanucRepeats"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><label class="field">Выходная фаска в ходах (0–9,9)<input id="tcFanucChamfer" value="0" inputmode="decimal"></label></div>
+<div class="grid full" id="tcHaasOptions" hidden><label class="field full">Способ врезания HAAS<select id="tcHaasMethod"><option value="1">P1 — одна грань, постоянная нагрузка</option><option value="2">P2 — две грани, постоянная нагрузка</option><option value="3">P3 — одна грань, постоянная глубина</option><option value="4">P4 — две грани, постоянная глубина</option></select></label><p class="sub full">Setting 86 (чистовой припуск), 99 (мин. съём), 95/96 (выходная фаска), M23/M24 проверяются отдельно. Код настроек не изменяет.</p></div>
+<label class="field full">Формат стойки, единицы, старт / выход и настройки сверены?<select id="tcCycleConfirm"><option value="no">Нет — только расчёт параметров</option><option value="yes">Да — показать черновик G76</option></select></label>
+</div>
+<p id="tcCycleError" class="sub" aria-live="polite"></p><div id="tcCycleOut" hidden><div class="result" id="tcCycleMetrics"></div><p class="notice" id="tcCycleNote"></p><textarea id="tcCycleCode" readonly rows="5" aria-label="Черновик резьбового цикла" style="width:100%;font:14px monospace;background:#10161c;color:#d9efdf;border:1px solid #38434d;border-radius:8px;padding:10px;resize:vertical"></textarea><div class="actions"><button id="tcCycleCopy" type="button">Копировать фрагмент</button><span class="sub" id="tcCopyNote"></span></div></div>
+<p class="sub"><a href="https://uhta.cnc360.ru/files/995/series-0i-f-um.pdf">FANUC 0i-F, руководство оператора</a> · <a href="https://www.haascnc.com/service/codes-settings.type=gcode.machine=lathe.value=G76.html">HAAS G76</a></p>
+</div>
+<div class="actions"><button id="tcUsePath">Передать X и шаг в «Заход / выход»</button></div>
+</div>
+<div class="subgrid"><h3>Проверка калибром</h3><div class="grid"><label class="field full">Результат проверки<select id="tcGauge"><option value="">Не проверяли</option><option value="tight">ПР не проходит</option><option value="loose">Калибр НЕ ввинчивается больше нормы</option><option value="ok">ПР и НЕ соответствуют требованиям</option></select></label></div><p class="sub" id="tcGaugeNote">Измерьте средний диаметр подходящим методом; калибр сам по себе не показывает числовую поправку.</p></div>
+<details class="subgrid"><summary>Источники и ограничения</summary><p class="sub">ГОСТ 16093-2004, таблицы 3–7 и поправка ИУС №4 2006; размеры ISO-профиля по ГОСТ 24705-2004. ISO 965-1:2013, таблицы 1–5 и 9. Применяются числовые значения для указанных в таблицах сочетаний Ø и шага; отсутствие сочетания не заменяется выдуманным допуском. Для иных семейств и нестандартных профилей используйте точные границы из чертежа и карту пластины. Полный профиль и прохождение калибра также зависят от формы впадины, шага, угла, свинчивания и обработки. Не является готовой УП; проверьте на пробной детали, привязку, отвод и ограничения станка.</p><p class="sub"><a href="https://docs.cntd.ru/document/1200039092">ГОСТ 16093-2004</a> · <a href="https://www.finesz.com/pic/ISO965-1.pdf">ISO 965-1:2013</a></p></details>
+</section>
+
+<section class="panel" id="thread" hidden>
+<h2>Метрическая резьба — геометрия и заход пластины</h2><div class="grid"><label class="field">Номинальный Ø, мм<input id="tD" value="22" inputmode="decimal"></label><label class="field">Шаг P, мм<input id="tP" value="1,5" inputmode="decimal"></label><label class="field">Количество заходов<input id="tN" value="1" inputmode="numeric"></label><label class="field">Частота, об/мин<input id="tRpm" value="500" inputmode="decimal"></label></div><div class="error" id="tError"></div><div class="result" id="tMetrics"></div>
+<div class="subgrid"><h3>Начало и конец резьбового прохода</h3><div class="grid">
+<label class="field full">Резьба<select id="tType"><option value="external">Наружная — болт, вал</option><option value="internal">Внутренняя — гайка, втулка</option></select></label>
+<label class="field">Z начала полного профиля<input id="tZ1" value="0" inputmode="decimal"></label>
+<label class="field">Z конца полного профиля<input id="tZ2" value="-20" inputmode="decimal"></label>
+<label class="field full">Запас захода/выхода задан<select id="tUnits"><option value="mm">В миллиметрах</option><option value="lead">В ходах резьбы (за оборот)</option></select></label>
+<label class="field">Запас захода<input id="tIn" value="3" inputmode="decimal"></label>
+<label class="field">Запас выхода<input id="tExit" value="1,5" inputmode="decimal"></label>
+<label class="field">Доступно перед началом, мм<input id="tAvailIn" value="" placeholder="по оснастке" inputmode="decimal"></label>
+<label class="field">Доступно после конца, мм<input id="tAvailOut" value="" placeholder="до уступа / цанги" inputmode="decimal"></label>
+<label class="field">X резьбового прохода (из расчёта / карты)<input id="tCutX" value="" placeholder="ввести фактический X" inputmode="decimal"></label>
+<label class="field full">Расчёт X подхода и отвода<select id="tClearMode"><option value="auto">Авто от фактического Ø</option><option value="manual">Ввести X вручную</option></select></label>
+<label class="field" id="tStockField">Фактический Ø под резьбу<input id="tStockD" value="" placeholder="отверстие или стержень" inputmode="decimal"></label>
+<label class="field" id="tRadField">Зазор (по радиусу), мм<input id="tRadClear" value="0,25" inputmode="decimal"></label>
+<label class="field" id="tManualClear" hidden>X отвода пластины<input id="tClearX" value="" placeholder="ввести фактический X" inputmode="decimal"></label>
+<label class="field">Поправка X (диаметр), мм<input id="tOffX" value="0" inputmode="decimal"></label>
+<label class="field">Поправка Z, мм<input id="tOffZ" value="0" inputmode="decimal"></label>
+<label class="field">Радиус резьбовой вершины (справочно)<input id="tNose" value="0" inputmode="decimal"></label>
+</div><p class="notice">Запасы по умолчанию приведены как пример ввода. FANUC требует учитывать запаздывание осей в начале и конце синхронного движения. Запасы для заданных оборотов возьмите из наладки и руководства станка, а выход проверьте по канавке и оснастке. <a href="https://irp-cdn.multiscreensite.com/23c016fc/files/uploaded/FANUC-30i-63944EN_03-ProgManual.pdf">Руководство FANUC, приложение E</a>.</p>
+<div class="error" id="tPathErr"></div><div id="tPathOut"><div class="draw"><svg id="tSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 148" width="360" height="148"></svg></div><div class="result" id="tPathMetrics"></div><table class="coord"><thead><tr><th>Точка прохода</th><th>X</th><th>Z</th></tr></thead><tbody id="tPathRows"></tbody></table><p class="sub" id="tPathNote"></p></div>
+<p class="sub">X прохода задаётся для конкретной пластины и прохода. Радиус резьбовой пластины зависит от формы профиля; универсальная радиальная компенсация круглой вершины здесь неприменима. Введите поправки по фактической привязке и результату измерения резьбы.</p></div><div class="formula">Базовый профиль ISO 60°. Средний диаметр D₂ = D − 0,649519P. Базовый внутренний малый диаметр D₁ = D − 1,082532P. D − P — приближённый диаметр сверления под метчик. Ход = P × число заходов.</div><small>Теоретические размеры профиля. Допуски, фактический диаметр отверстия, профиль пластины, припуски и конечная глубина резьбового прохода определяются отдельно.</small>
+<div class="subgrid"><h3>Один синхронный проход G32</h3><div class="grid"><label class="field">Один проход, X/Z и отвод проверены?<select id="ncTConfirm"><option value="no">Нет — только координаты</option><option value="yes">Да — показать G32</option></select></label></div><p class="sub" id="ncTNote" aria-live="polite"></p><div id="ncTOut" hidden><textarea id="ncTCode" readonly rows="5" aria-label="Один синхронный проход G32" class="ncCode"></textarea><div class="actions"><button type="button" id="ncTCopy">Копировать фрагмент</button><span class="sub" id="ncTStatus"></span></div></div></div>
+</section>
+
+<section class="panel" id="screw" hidden>
+<h2>Саморез — профиль винтовой канавки</h2>
+<p class="sub">Расчёт для наружной цилиндрической части с условной плоской канавочной пластиной. Углы боковых граней отсчитываются от радиального направления X/2. Размеры-примеры замените размерами чертежа.</p>
+<div class="grid">
+<label class="field">Наружный Ø заготовки<input id="scD" value="4,2" inputmode="decimal"></label>
+<label class="field">Малый Ø канавки<input id="scRoot" value="2,8" inputmode="decimal"></label>
+<label class="field">Шаг P, мм<input id="scP" value="1,8" inputmode="decimal"></label>
+<label class="field">Число заходов<input id="scN" value="1" inputmode="numeric"></label>
+<label class="field">Ширина дна канавки, мм<input id="scW" value="0,4" inputmode="decimal"></label>
+<label class="field">Ширина плоской пластины, мм<input id="scB" value="0,3" inputmode="decimal"></label>
+<label class="field">Угол левой грани от радиуса, °<input id="scLeft" value="25" inputmode="decimal"></label>
+<label class="field">Угол правой грани от радиуса, °<input id="scRight" value="5" inputmode="decimal"></label>
+<label class="field">Интервал радиальных уровней, мм<input id="scStep" value="0,1" inputmode="decimal"></label>
+<label class="field">Длина цилиндрической резьбы, мм<input id="scLen" value="15" inputmode="decimal"></label>
+</div><div class="error" id="scError"></div><div id="scOut"><div class="draw"><svg id="scSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 195" width="360" height="195" role="img" aria-label="Осевой профиль винтовой канавки"></svg><div class="chartcap"><span>Осевое сечение трёх витков</span><span style="color:var(--accent)">Номинальный профиль</span></div></div><div class="result" id="scMetrics"></div>
+<h3 style="margin-top:16px">Размеры канавки на разных уровнях X</h3>
+<p class="sub">Границы положения центра идеальной плоской режущей кромки относительно Z центра дна канавки. Это геометрические окна; они не задают порядок врезаний, синхронизацию или фазу реального станка. Для левой/правой резьбы и направления Z сверяйте чертёж.</p>
+<div style="overflow:auto"><table class="coord" style="min-width:360px"><thead><tr><th>Глубина от вершины</th><th>X</th><th>Ширина</th><th>Мин. ΔZ</th><th>Макс. ΔZ</th></tr></thead><tbody id="scRows"></tbody></table></div>
+<div class="notice" id="scWarn"></div></div>
+<div class="subgrid"><h3>Конус острия самореза</h3><div class="grid"><label class="field">Ø у основания конуса<input id="scTipBase" value="4,2" inputmode="decimal"></label><label class="field">Ø на торце острия<input id="scTipD" value="0,3" inputmode="decimal"></label><label class="field">Полный угол конуса, °<input id="scTipA" value="40" inputmode="decimal"></label><label class="field">Z торца острия<input id="scTipZ" value="0" inputmode="decimal"></label><label class="field full">От торца к основанию<select id="scTipDir"><option value="-1">Z уменьшается</option><option value="1">Z увеличивается</option></select></label></div><div class="error" id="scTipErr"></div><div id="scTipOut"><div class="result" id="scTipMetrics"></div><table class="coord"><thead><tr><th>Точка конуса</th><th>X</th><th>Z</th></tr></thead><tbody id="scTipRows"></tbody></table></div></div>
+<details class="subgrid"><summary style="font-weight:700;cursor:pointer">Как применять расчёт</summary><ol class="sub"><li>По чертежу определить диаметры, шаг, профиль витка, форму головки и острия. Задать реальную толщину и профиль режущей кромки.</li><li>Сформировать наружную заготовку, головку и конус острия по отдельным операциям. Полученные координаты конуса относятся к номинальной поверхности.</li><li>Проверить, помещается ли канавочная пластина в профиль. Таблица показывает геометрическое пространство для её центра. Для наклонных граней плоская кромка на отдельных уровнях оставляет ступени, поэтому чистовой профиль требует подходящей оснастки и проверенной технологии.</li><li>Во вкладке «Резьба» проверить ход, начало и конец полного профиля, запасы синхронизации и место для выхода. Винтовая канавка на конусе требует отдельной геометрии и согласованного изменения X и Z; цилиндрический расчёт к ней не переносится автоматически.</li><li>Для готового самореза отдельно проверить форму шлица, требования к острию, допуски, твёрдость и покрытие по чертежу. Калькулятор не подтверждает возможность обработки на конкретной установке.</li></ol><p class="sub">Справочник <a href="https://www.sandvik.coromant.com/api/publications/view?fileName=C-1020-18.pdf&url=92df68b7-b8c0-494d-b290-e27f540b5885.pdf&pubid=92df68b7-b8c0-494d-b290-e27f540b5885">Sandvik Coromant Turning Handbook</a> описывает полнопрофильные и V-образные резьбовые пластины.</p></details>
+<div class="subgrid"><h3>Один уровень винтовой канавки — G32</h3><div class="grid"><label class="field">Глубина выбранного уровня по радиусу<input id="ncSLevel" value="" placeholder="например 0,1" inputmode="decimal"></label><label class="field">Z фактического старта синхронизации<input id="ncSZ1" value="" placeholder="ввести" inputmode="decimal"></label><label class="field">Z конца прохода в канавке выхода<input id="ncSZ2" value="" placeholder="ввести" inputmode="decimal"></label><label class="field">Фаза шпинделя, привязка и выход проверены?<select id="ncSConfirm"><option value="no">Нет</option><option value="yes">Да — один проход</option></select></label></div><p class="sub" id="ncSNote" aria-live="polite"></p><div id="ncSOut" hidden><textarea id="ncSCode" readonly rows="5" aria-label="Один уровень винтовой канавки — G32" class="ncCode"></textarea><div class="actions"><button type="button" id="ncSCopy">Копировать фрагмент</button><span class="sub" id="ncSStatus"></span></div></div></div><div class="subgrid"><h3>Конус острия — G01</h3><p class="sub" id="ncTipNote" aria-live="polite"></p><div id="ncTipOut" hidden><textarea id="ncTipCode" readonly rows="5" aria-label="Конус острия — G01" class="ncCode"></textarea><div class="actions"><button type="button" id="ncTipCopy">Копировать фрагмент</button><span class="sub" id="ncTipStatus"></span></div></div></div>
+</section>
+
+<section class="panel" id="speed" hidden>
+<h2>Обороты и подачи</h2><div class="grid"><label class="field full">Что найти<select id="sMode"><option value="rpm">Обороты n</option><option value="vc">Скорость резания Vc</option></select></label><label class="field">Диаметр в зоне резания, мм<input id="sD" value="20,5" inputmode="decimal"></label><label class="field" id="sVField">Vc, м/мин<input id="sV" value="30" inputmode="decimal"></label><label class="field" id="sNField" hidden>n, об/мин<input id="sN" value="500" inputmode="decimal"></label><label class="field">Подача f, мм/об<input id="sF" value="0,2" inputmode="decimal"></label><label class="field">Длина движения, мм (можно 0)<input id="sL" value="10" inputmode="decimal"></label></div><div class="error" id="sError"></div><div class="result" id="sMetrics"></div><div class="formula">n = 1000 × Vc / (π × D). Vc = π × D × n / 1000. Минутная подача Vf = n × f. Время = L / Vf.</div><small>Вводите режим из карты инструмента. Калькулятор не учитывает пределы оборотов, ускорение, смену инструмента или ограничения станка.</small>
+<div class="subgrid"><h3>Обороты / подача — команды стойки</h3><div class="grid"><label class="field">Режим шпинделя<select id="ncSpeedMode"><option value="rpm">G97 постоянные об/мин</option><option value="css">G96 постоянная скорость резания</option></select></label><label class="field">Проверенный лимит оборотов, об/мин<input id="ncSpeedMax" value="" placeholder="обязательно" inputmode="decimal"></label></div><p class="sub" id="ncSpeedNote" aria-live="polite"></p><div id="ncSpeedOut" hidden><textarea id="ncSpeedCode" readonly rows="5" aria-label="Обороты / подача — команды стойки" class="ncCode"></textarea><div class="actions"><button type="button" id="ncSpeedCopy">Копировать фрагмент</button><span class="sub" id="ncSpeedStatus"></span></div></div></div>
+</section>
+<footer>Все размеры в мм · X диаметральный · Локальный расчёт без интернета · Геометрия, не готовая УП</footer>
+</main>
+<script>
 (function(){
-function el(id){return document.getElementById(id);}
-function num(id){var v=el(id).value.replace(/\s/g,'').replace(',','.');return v===''?NaN:Number(v);}
-function fmt(n){return n.toFixed(3)+' мм';}
-function calc(){var s=num('s'),d=num('d'),a=num('a'),face=el('mode').value==='face',D=el('type').value==='hex'?s*2/Math.sqrt(3):s;var ok=isFinite(s)&&isFinite(d)&&isFinite(a)&&s>0&&d>0&&d<=D&&a>0&&a<90;var r=(D-d)/2,z=r*Math.tan((face?a:90-a)*Math.PI/180);el('error').textContent=ok?'':'Проверьте размеры и угол.';var ids=['outer','depth','rad','dx'],vs=[D,z,r,2*r];for(var i=0;i<4;i++)el(ids[i]).textContent=ok?fmt(vs[i]):'—';var x=330,y=ok?55+195*(1-d/D):100,w=ok?Math.min(220,Math.max(0,z/D*390)):50,p=x-w;el('shape').setAttribute('d','M80 55 H'+p+' L'+x+' '+y+' V250 H80 Z');el('edge').setAttribute('d','M'+p+' 55 L'+x+' '+y);el('ref').setAttribute('d','M'+x+' 45 V'+y);el('dim').setAttribute('d','M'+p+' 32 V48 M'+x+' 32 V48 M'+p+' 40 H'+x);el('zt').textContent=ok?'ΔZ = '+fmt(z):'';el('at').textContent=ok?a+'° '+(face?'от торца':'от оси'):'';el('dt').textContent=ok?'Ø '+D.toFixed(3):'';}
-var ids=['s','d','a','type','mode'];for(var i=0;i<ids.length;i++){el(ids[i]).oninput=el(ids[i]).onchange=function(){if(this.id==='a')el('range').value=num('a');calc();};}el('range').oninput=el('range').onchange=function(){el('a').value=this.value;calc();};el('reset').onclick=function(){el('s').value='30';el('d').value='29,85';el('a').value='16';el('range').value='16';el('type').value='hex';el('mode').value='face';calc();};calc();el('status').style.display='none';})();</script></html>
+'use strict';
+var PI=Math.PI, rad=PI/180, eps=1e-10;
+function finite(x){return typeof x==='number'&&isFinite(x);}
+function all(a){return a.every(finite);}
+function pos(x){return finite(x)&&x>0;}
+function assert(ok,msg){if(!ok)throw new Error(msg);}
+function readAngle(a,m){
+ assert(finite(a),'Введите угол.');
+ var t;
+ if(m==='face'){assert(a>0&&a<90,'Угол от торца должен быть между 0° и 90°.');t=90-a;}
+ else if(m==='axis'){assert(a>0&&a<90,'Острый угол к Z должен быть между 0° и 90°.');t=a;}
+ else if(m==='cone'){assert(a>0&&a<180,'Полный угол конуса должен быть между 0° и 180°.');t=a/2;}
+ else if(m==='reflex'){assert(a>180&&a<360,'Внешний угол конуса должен быть между 180° и 360°.');t=(360-a)/2;}
+ else {assert(a>90&&a<180,'Тупой угол с осью должен быть между 90° и 180°.');t=180-a;}
+ return t;
+}
+function writeAngle(t,m){return m==='face'?90-t:m==='axis'?t:m==='cone'?2*t:m==='reflex'?360-2*t:180-t;}
+function chamfer(o){
+ var inner=o.type==='hole'||o.type==='shoulder', hex=o.type==='hex'||o.type==='head';
+ assert(pos(o.body),'Введите положительный размер тела.');
+ var body=hex?2*o.body/Math.sqrt(3):o.body,face=o.face,L=o.len,theta;
+ if(o.solve!=='a')theta=readAngle(o.angle,o.ref);
+ if(o.solve==='s'){assert(hex,'Расчёт до размера S доступен для шестигранника.');face=o.body;}
+ if(o.solve==='dr'){assert(pos(o.width),'Введите положительную радиальную ширину.');face=body+(inner?1:-1)*2*o.width;}
+ if(o.solve==='d'){assert(pos(L),'Введите положительную глубину фаски.');face=body+(inner?1:-1)*2*L*Math.tan(theta*rad);}
+ assert(pos(face)&&(inner?face>body:face<body),'Диаметр на торце должен быть '+(inner?'больше':'меньше')+' диаметра тела.');
+ var dr=Math.abs(face-body)/2;
+ if(o.solve==='a'){assert(pos(L),'Введите положительную глубину фаски.');theta=Math.atan2(dr,L)/rad;}else if(o.solve==='z'||o.solve==='dr'||o.solve==='s')L=dr/Math.tan(theta*rad);
+ assert(pos(L)&&all([theta,body,face]),'Расчёт выходит за допустимый диапазон.');
+ var z0=o.plane==='front'?0:o.plane==='rear'?-o.th:o.z,sign=o.plane==='front'?-1:o.plane==='rear'?1:o.dir;
+ if(o.plane!=='custom'){assert(pos(o.th),'Введите положительную толщину / длину.');assert(L<=o.th+eps,'Фаска выходит за заданную толщину / длину.');}
+ assert(finite(z0)&&Math.abs(sign)===1,'Проверьте Z плоскости и направление.');
+ var bodyPt={x:body,z:z0+sign*L},facePt={x:face,z:z0};
+ assert(finite(bodyPt.z),'Слишком большая координата.');
+ return {body:body,face:face,L:L,dr:dr,theta:theta,angle:writeAngle(theta,o.ref),A:bodyPt,B:facePt,hex:hex,inner:inner};
+}
+function cone(o){
+ assert(all([o.x1,o.z1])&&o.x1>=0,'Проверьте точку A.');
+ var x2=o.x2,z2=o.z2,theta=o.angle,t;
+ if(o.solve!=='angle'){t=Math.tan(readAngle(theta,'axis')*rad);assert(Math.abs(o.sign)===1,'Проверьте направление.');}
+ if(o.solve==='z'){assert(finite(x2)&&x2>=0&&Math.abs(x2-o.x1)>eps,'Введите отличный от X₁ диаметр X₂.');z2=o.z1+o.sign*Math.abs(x2-o.x1)/(2*t);}
+ if(o.solve==='x'){assert(finite(z2)&&Math.abs(z2-o.z1)>eps,'Введите отличную от Z₁ координату Z₂.');x2=o.x1+o.sign*2*Math.abs(z2-o.z1)*t;}
+ assert(all([x2,z2])&&x2>=0,'X₂ не может быть отрицательным. Проверьте размеры.');
+ var dx=x2-o.x1,dz=z2-o.z1,len=Math.sqrt(dx*dx/4+dz*dz);
+ assert(pos(len),'Точки должны отличаться.');
+ theta=Math.atan2(Math.abs(dx)/2,Math.abs(dz))/rad;
+ return {A:{x:o.x1,z:o.z1},B:{x:x2,z:z2},dx:dx,dz:dz,len:len,theta:theta,taper:dz===0?null:Math.abs(dx/dz)};
+}
+function fillet(R,a){
+ assert(pos(R)&&finite(a)&&a>0&&a<180,'Введите R > 0 и угол между 0° и 180°.');
+ return {R:R,angle:a,offset:R/Math.tan(a*rad/2),center:R/Math.sin(a*rad/2),sweep:180-a};
+}
+function arc(o){
+ assert(all([o.x1,o.z1,o.x2,o.z2])&&o.x1>=0&&o.x2>=0&&pos(o.R),'Проверьте X, Z и радиус.');
+ var A={x:o.x1/2,z:o.z1},B={x:o.x2/2,z:o.z2},dz=B.z-A.z,dr=B.x-A.x,c=Math.sqrt(dz*dz+dr*dr);
+ assert(pos(c)&&c<=2*o.R+eps,'Точки должны различаться, хорда не больше 2R.');
+ var h=Math.sqrt(Math.max(0,o.R*o.R-c*c/4)),C={z:(A.z+B.z)/2-o.side*h*dr/c,x:(A.x+B.x)/2+o.side*h*dz/c},a1=Math.atan2(A.x-C.x,A.z-C.z),a2=Math.atan2(B.x-C.x,B.z-C.z),delta=(a2-a1+3*PI)%(2*PI)-PI;
+ if(Math.abs(Math.abs(delta)-PI)<1e-8)delta=o.side>0?PI:-PI;
+ return {A:A,B:B,C:C,c:c,sweep:Math.abs(delta)/rad,R:o.R,h:o.R-h,a1:a1,delta:delta};
+}
+function sag(c,h){assert(pos(c)&&pos(h),'Введите положительные хорду и высоту.');assert(h<=c/2+eps,'Для меньшей дуги высота должна быть не больше половины хорды.');var R=c*c/(8*h)+h/2;return {R:R,sweep:2*Math.asin(Math.min(1,c/(2*R)))/rad};}
+function drill(o){assert(pos(o.D)&&pos(o.a)&&o.a<=180&&pos(o.L)&&finite(o.extra)&&o.extra>=0&&finite(o.Z),'Проверьте размеры, вершина не более 180°.');var h=o.a===180?0:o.D/(2*Math.tan(o.a*rad/2)),full=o.L+o.extra;return {h:h,depth:full+h,fullZ:o.Z+o.sign*full,tipZ:o.Z+o.sign*(full+h)};}
+function part(o){assert(pos(o.L)&&pos(o.W)&&finite(o.q)&&o.q>=0&&finite(o.Z),'Введите положительные размеры и неотрицательный припуск.');var l=o.L+o.q;return {part:o.Z+o.sign*l,mid:o.Z+o.sign*(l+o.W/2),bar:o.Z+o.sign*(l+o.W),advance:l+o.W};}
+function thread(o){assert(pos(o.D)&&pos(o.P)&&o.D>1.082532*o.P&&pos(o.n)&&Math.floor(o.n)===o.n&&pos(o.rpm),'Проверьте Ø, шаг, обороты и целое количество заходов.');return {pitch:o.D-0.6495190528*o.P,minor:o.D-1.0825317547*o.P,tap:o.D-o.P,lead:o.P*o.n,feed:o.P*o.n*o.rpm};}
+function speed(o){assert(pos(o.D)&&pos(o.F)&&finite(o.L)&&o.L>=0,'Проверьте диаметр, подачу и длину.');var n=o.mode==='rpm'?1000*o.V/(PI*o.D):o.N;assert(pos(n),'Введите положительные обороты / скорость.');var v=PI*o.D*n/1000,vf=n*o.F;return {n:n,v:v,vf:vf,time:o.L/vf*60};}
+function screwGroove(o){
+ assert(all([o.D,o.root,o.pitch,o.n,o.floor,o.blade,o.left,o.right,o.step,o.len])&&o.D>o.root&&o.root>0&&pos(o.pitch)&&pos(o.n)&&Math.floor(o.n)===o.n&&o.floor>=0&&pos(o.blade)&&o.left>=0&&o.left<90&&o.right>=0&&o.right<90&&pos(o.step)&&pos(o.len),'Проверьте диаметры, шаг, инструмент, ширину и углы от радиуса.');
+ var H=(o.D-o.root)/2,A=Math.tan(o.left*rad),B=Math.tan(o.right*rad),top=o.floor+H*(A+B);
+ assert(top<o.pitch,'Канавки пересекаются: ширина на вершине должна быть меньше шага.');
+ var n=Math.max(1,Math.ceil(H/o.step-1e-10));assert(n<=500,'Слишком много уровней. Увеличьте интервал радиальной сетки.');
+ var rows=[];
+ for(var i=0;i<=n;i++){
+ var depth=i===n?H:Math.min(H,i*o.step),lo=-o.floor/2-(H-depth)*A,hi=o.floor/2+(H-depth)*B,w=hi-lo;
+ rows.push({depth:depth,X:o.D-2*depth,width:w,min:w+eps>=o.blade?lo+o.blade/2:null,max:w+eps>=o.blade?hi-o.blade/2:null});
+ }
+ return {H:H,top:top,crest:o.pitch-top,lead:o.pitch*o.n,turns:o.len/(o.pitch*o.n),fit:o.blade<=o.floor+eps,rows:rows,left:A,right:B};
+}
+function screwTip(o){
+ assert(pos(o.base)&&finite(o.end)&&o.end>=0&&o.end<o.base&&finite(o.Z)&&Math.abs(o.dir)===1,'Проверьте диаметры и положение конуса.');
+ var a=readAngle(o.angle,'cone'),L=(o.base-o.end)/(2*Math.tan(a*rad));
+ assert(pos(L),'Проверьте длину конуса.');return {L:L,A:{x:o.end,z:o.Z},B:{x:o.base,z:o.Z+o.dir*L}};
+}
+function pointOffset(P,dx,dz){return {x:P.x+dx,z:P.z+dz};}
+function lineComp(A,B,r,side,dx,dz){
+ assert(all([A.x,A.z,B.x,B.z,r,dx,dz])&&r>=0,'Проверьте радиус и поправки.');
+ var z=B.z-A.z,y=(B.x-A.x)/2,l=Math.hypot(z,y);
+ assert(pos(l),'Точки совпадают.');
+ var normalZ=-y/l,normalY=z/l,s=side===0?0:(normalY*side>=0?1:-1);
+ return {A:pointOffset(A,2*r*normalY*s+dx,r*normalZ*s+dz),B:pointOffset(B,2*r*normalY*s+dx,r*normalZ*s+dz),dx:2*r*normalY*s+dx,dz:r*normalZ*s+dz};
+}
+function tangentFillet(o){
+ assert(all([o.P.x,o.P.z,o.V.x,o.V.z,o.Q.x,o.Q.z,o.R])&&o.P.x>=0&&o.V.x>=0&&o.Q.x>=0&&pos(o.R),'Проверьте точки и R.');
+ function v(P){return {z:P.z-o.V.z,y:(P.x-o.V.x)/2};}
+ var u=v(o.P),w=v(o.Q),lu=Math.hypot(u.z,u.y),lw=Math.hypot(w.z,w.y);
+ assert(pos(lu)&&pos(lw),'Точки на прямых не должны совпадать с вершиной.');
+ u.z/=lu;u.y/=lu;w.z/=lw;w.y/=lw;
+ var angle=Math.acos(Math.max(-1,Math.min(1,u.z*w.z+u.y*w.y)));
+ assert(angle>1e-8&&angle<PI-1e-8,'Нужен угол между различными непараллельными лучами.');
+ var f=fillet(o.R,angle/rad);
+ assert(f.offset<=Math.min(lu,lw)+eps,'Радиус не помещается на заданных отрезках. Уменьшите R или удлините прямые.');
+ var bz=u.z+w.z,by=u.y+w.y,bl=Math.hypot(bz,by);
+ function from(z,y){return {z:o.V.z+z,x:o.V.x+2*y};}
+ return {A:from(u.z*f.offset,u.y*f.offset),B:from(w.z*f.offset,w.y*f.offset),C:from(bz/bl*f.center,by/bl*f.center),R:o.R,angle:f.angle,offset:f.offset,sweep:f.sweep};
+}
+function arcComp(g,r,side,dx,dz){
+ assert(all([r,dx,dz,side])&&r>=0&&[0,1,-1].indexOf(side)!==-1,'Проверьте радиус и поправки.');
+ var R=g.R+side*r;assert(pos(R),'Радиус траектории должен быть больше нуля.');
+ function p(P){return {x:g.C.x+(P.x-g.C.x)*R/g.R+dx,z:g.C.z+(P.z-g.C.z)*R/g.R+dz};}
+ return {A:p(g.A),B:p(g.B),C:pointOffset(g.C,dx,dz),R:R};
+}
+function threadPath(o){
+ assert(all([o.z1,o.z2,o.lead,o.inlet,o.exit,o.offx,o.offz,o.nose])&&o.z1!==o.z2&&pos(o.lead)&&o.inlet>=0&&o.exit>=0&&o.nose>=0,'Проверьте границы, ход, запасы и поправки.');
+ var factor=o.units==='lead'?o.lead:1,a=o.inlet*factor,b=o.exit*factor,dir=o.z2>o.z1?1:-1,start=o.z1-dir*a,end=o.z2+dir*b;
+ var warnings=[];
+ if(o.inlet===0||o.exit===0)warnings.push('Нулевой запас: проверьте возможность достижения полного профиля.');
+ if(!finite(o.avIn)||!finite(o.avOut))warnings.push('Доступное место не задано полностью; зазоры не проверены.');
+ if(finite(o.avIn)){assert(o.avIn>=0,'Доступное место перед началом не может быть отрицательным.');if(a>o.avIn+eps)warnings.push('Запас захода превышает доступное место.');}
+ if(finite(o.avOut)){assert(o.avOut>=0,'Доступное место после конца не может быть отрицательным.');if(b>o.avOut+eps)warnings.push('Запас выхода превышает доступное место.');}
+ var X=finite(o.cut)?o.cut+o.offx:null,clear=finite(o.clear)?o.clear+o.offx:null;
+ if(X!==null)assert(X>=0,'X прохода с поправкой отрицателен.');
+ if(clear!==null)assert(clear>=0,'X отвода с поправкой отрицателен.');
+ if(X!==null&&clear!==null&&(o.type==='internal'?clear>=X:clear<=X))warnings.push('X отвода направлен не в свободную сторону относительно прохода.');
+ return {start:start+o.offz,end:end+o.offz,z1:o.z1+o.offz,z2:o.z2+o.offz,a:a,b:b,length:Math.abs(end-start),X:X,clear:clear,warnings:warnings};
+}
+var ISO_DATA={"dev": [[0.2, 17, 0, null, null, null, null, null, null, -17, 0], [0.25, 18, 0, null, null, null, null, null, null, -18, 0], [0.3, 18, 0, null, null, null, null, null, null, -18, 0], [0.35, 19, 0, null, null, null, null, null, -34, -19, 0], [0.4, 19, 0, null, null, null, null, null, -34, -19, 0], [0.45, 20, 0, null, null, null, null, null, -35, -20, 0], [0.5, 20, 0, null, null, null, null, -50, -36, -20, 0], [0.6, 21, 0, null, null, null, null, -53, -36, -21, 0], [0.7, 22, 0, null, null, null, null, -56, -38, -22, 0], [0.75, 22, 0, null, null, null, null, -56, -38, -22, 0], [0.8, 24, 0, null, null, null, null, -60, -38, -24, 0], [1, 26, 0, -290, -200, -130, -85, -60, -40, -26, 0], [1.25, 28, 0, -295, -205, -135, -90, -63, -42, -28, 0], [1.5, 32, 0, -300, -212, -140, -95, -67, -45, -32, 0], [1.75, 34, 0, -310, -220, -145, -100, -71, -48, -34, 0], [2, 38, 0, -315, -225, -150, -105, -71, -52, -38, 0], [2.5, 42, 0, -325, -235, -160, -110, -80, -58, -42, 0], [3, 48, 0, -335, -245, -170, -115, -85, -63, -48, 0], [3.5, 53, 0, -345, -255, -180, -125, -90, -70, -53, 0], [4, 60, 0, -355, -265, -190, -130, -95, -75, -60, 0], [4.5, 63, 0, -365, -280, -200, -135, -100, -80, -63, 0], [5, 71, 0, -375, -290, -212, -140, -106, -85, -71, 0], [5.5, 75, 0, -385, -300, -224, -150, -112, -90, -75, 0], [6, 80, 0, -395, -310, -236, -155, -118, -95, -80, 0], [8, 100, 0, -425, -340, -265, -180, -140, -118, -100, 0]], "intC": [[0.2, 38, null, null, null, null], [0.25, 45, 56, null, null, null], [0.3, 53, 67, 85, null, null], [0.35, 63, 80, 100, null, null], [0.4, 71, 90, 112, null, null], [0.45, 80, 100, 125, null, null], [0.5, 90, 112, 140, 180, null], [0.6, 100, 125, 160, 200, null], [0.7, 112, 140, 180, 224, null], [0.75, 118, 150, 190, 236, null], [0.8, 125, 160, 200, 250, 315], [1, 150, 190, 236, 300, 375], [1.25, 170, 212, 265, 335, 425], [1.5, 190, 236, 300, 375, 475], [1.75, 212, 265, 335, 425, 530], [2, 236, 300, 375, 475, 600], [2.5, 280, 355, 450, 560, 710], [3, 315, 400, 500, 630, 800], [3.5, 355, 450, 560, 710, 900], [4, 375, 475, 600, 750, 950], [4.5, 425, 530, 670, 850, 1060], [5, 450, 560, 710, 900, 1120], [5.5, 475, 600, 750, 950, 1180], [6, 500, 630, 800, 1000, 1250], [8, 630, 800, 1000, 1250, 1600]], "extC": [[0.2, 36, 56, null], [0.25, 42, 67, null], [0.3, 48, 75, null], [0.35, 53, 85, null], [0.4, 60, 95, null], [0.45, 63, 100, null], [0.5, 67, 106, null], [0.6, 80, 125, null], [0.7, 90, 140, null], [0.75, 90, 140, null], [0.8, 95, 150, 236], [1, 112, 180, 280], [1.25, 132, 212, 335], [1.5, 150, 236, 375], [1.75, 170, 265, 425], [2, 180, 280, 450], [2.5, 212, 335, 530], [3, 236, 375, 600], [3.5, 265, 425, 670], [4, 300, 475, 750], [4.5, 315, 500, 800], [5, 335, 530, 850], [5.5, 355, 560, 900], [6, 375, 600, 950], [8, 450, 710, 1180]], "intP": [[0.99, 1.4, 0.2, 40, null, null, null, null], [0.99, 1.4, 0.25, 45, 56, null, null, null], [0.99, 1.4, 0.3, 48, 60, 75, null, null], [1.4, 2.8, 0.2, 42, null, null, null, null], [1.4, 2.8, 0.25, 48, 60, null, null, null], [1.4, 2.8, 0.35, 53, 67, 85, null, null], [1.4, 2.8, 0.4, 56, 71, 90, null, null], [1.4, 2.8, 0.45, 60, 75, 95, null, null], [2.8, 5.6, 0.35, 56, 71, 90, null, null], [2.8, 5.6, 0.5, 63, 80, 100, 125, null], [2.8, 5.6, 0.6, 71, 90, 112, 140, null], [2.8, 5.6, 0.7, 75, 95, 118, 150, null], [2.8, 5.6, 0.75, 75, 95, 118, 150, null], [2.8, 5.6, 0.8, 80, 100, 125, 160, 200], [5.6, 11.2, 0.75, 85, 106, 132, 170, null], [5.6, 11.2, 1, 95, 118, 150, 190, 236], [5.6, 11.2, 1.25, 100, 125, 160, 200, 250], [5.6, 11.2, 1.5, 112, 140, 180, 224, 280], [11.2, 22.4, 1, 100, 125, 160, 200, 250], [11.2, 22.4, 1.25, 112, 140, 180, 224, 280], [11.2, 22.4, 1.5, 118, 150, 190, 236, 300], [11.2, 22.4, 1.75, 125, 160, 200, 250, 315], [11.2, 22.4, 2, 132, 170, 212, 265, 335], [11.2, 22.4, 2.5, 140, 180, 224, 280, 355], [22.4, 45, 1, 106, 132, 170, 212, null], [22.4, 45, 1.5, 125, 160, 200, 250, 315], [22.4, 45, 2, 140, 180, 224, 280, 355], [22.4, 45, 3, 170, 212, 265, 335, 425], [22.4, 45, 3.5, 180, 224, 280, 355, 450], [22.4, 45, 4, 190, 236, 300, 375, 475], [22.4, 45, 4.5, 200, 250, 315, 400, 500], [45, 90, 1.5, 132, 170, 212, 265, 335], [45, 90, 2, 150, 190, 236, 300, 375], [45, 90, 3, 180, 224, 280, 355, 450], [45, 90, 4, 200, 250, 315, 400, 500], [45, 90, 5, 212, 265, 335, 425, 530], [45, 90, 5.5, 224, 280, 355, 450, 560], [45, 90, 6, 236, 300, 375, 475, 600], [90, 180, 2, 160, 200, 250, 315, 400], [90, 180, 3, 190, 236, 300, 375, 475], [90, 180, 4, 212, 265, 335, 425, 530], [90, 180, 6, 250, 315, 400, 500, 630], [90, 180, 8, 280, 355, 450, 560, 710], [180, 355, 3, 212, 265, 335, 425, 530], [180, 355, 4, 236, 300, 375, 475, 600], [180, 355, 6, 265, 335, 425, 530, 670], [180, 355, 8, 300, 375, 475, 600, 750]], "extP": [[0.99, 1.4, 0.2, 24, 30, 38, 48, null, null, null], [0.99, 1.4, 0.25, 26, 34, 42, 53, null, null, null], [0.99, 1.4, 0.3, 28, 36, 45, 56, null, null, null], [1.4, 2.8, 0.2, 25, 32, 40, 50, null, null, null], [1.4, 2.8, 0.25, 28, 36, 45, 56, null, null, null], [1.4, 2.8, 0.35, 32, 40, 50, 63, 80, null, null], [1.4, 2.8, 0.4, 34, 42, 53, 67, 85, null, null], [1.4, 2.8, 0.45, 36, 45, 56, 71, 90, null, null], [2.8, 5.6, 0.35, 34, 42, 53, 67, 85, null, null], [2.8, 5.6, 0.5, 38, 48, 60, 75, 95, null, null], [2.8, 5.6, 0.6, 42, 53, 67, 85, 106, null, null], [2.8, 5.6, 0.7, 45, 56, 71, 90, 112, null, null], [2.8, 5.6, 0.75, 45, 56, 71, 90, 112, null, null], [2.8, 5.6, 0.8, 48, 60, 75, 95, 118, 150, 190], [5.6, 11.2, 0.75, 50, 63, 80, 100, 125, null, null], [5.6, 11.2, 1, 56, 71, 90, 112, 140, 180, 224], [5.6, 11.2, 1.25, 60, 75, 95, 118, 150, 190, 236], [5.6, 11.2, 1.5, 67, 85, 106, 132, 170, 212, 265], [11.2, 22.4, 1, 60, 75, 95, 118, 150, 190, 236], [11.2, 22.4, 1.25, 67, 85, 106, 132, 170, 212, 265], [11.2, 22.4, 1.5, 71, 90, 112, 140, 180, 224, 280], [11.2, 22.4, 1.75, 75, 95, 118, 150, 190, 236, 300], [11.2, 22.4, 2, 80, 100, 125, 160, 200, 250, 315], [11.2, 22.4, 2.5, 85, 106, 132, 170, 212, 265, 335], [22.4, 45, 1, 63, 80, 100, 125, 160, 200, 250], [22.4, 45, 1.5, 75, 95, 118, 150, 190, 236, 300], [22.4, 45, 2, 85, 106, 132, 170, 212, 265, 335], [22.4, 45, 3, 100, 125, 160, 200, 250, 315, 400], [22.4, 45, 3.5, 106, 132, 170, 212, 265, 335, 425], [22.4, 45, 4, 112, 140, 180, 224, 280, 355, 450], [22.4, 45, 4.5, 118, 150, 190, 236, 300, 375, 475], [45, 90, 1.5, 80, 100, 125, 160, 200, 250, 315], [45, 90, 2, 90, 112, 140, 180, 224, 280, 355], [45, 90, 3, 106, 132, 170, 212, 265, 335, 425], [45, 90, 4, 118, 150, 190, 236, 300, 375, 475], [45, 90, 5, 125, 160, 200, 250, 315, 400, 500], [45, 90, 5.5, 132, 170, 212, 265, 335, 425, 530], [45, 90, 6, 140, 180, 224, 280, 355, 450, 560], [90, 180, 2, 95, 118, 150, 190, 236, 300, 375], [90, 180, 3, 112, 140, 180, 224, 280, 355, 450], [90, 180, 4, 125, 160, 200, 250, 315, 400, 500], [90, 180, 6, 150, 190, 236, 300, 375, 475, 600], [90, 180, 8, 170, 212, 265, 335, 425, 530, 670], [180, 355, 3, 125, 160, 200, 250, 315, 400, 500], [180, 355, 4, 140, 180, 224, 280, 355, 450, 560], [180, 355, 6, 160, 200, 250, 315, 400, 500, 630], [180, 355, 8, 180, 224, 280, 355, 450, 560, 710]]};
+var GOST_DATA={"dev": [[0.2, null, null, -32, -17, 0, null, 32, 17, 0], [0.25, null, null, -33, -18, 0, null, 33, 18, 0], [0.3, null, null, -33, -18, 0, null, 33, 18, 0], [0.35, null, null, -34, -19, 0, null, 34, 19, 0], [0.4, null, null, -34, -19, 0, null, 34, 19, 0], [0.45, null, null, -35, -20, 0, null, 35, 20, 0], [0.5, null, -50, -36, -20, 0, 50, 36, 20, 0], [0.6, null, -53, -36, -21, 0, 53, 36, 21, 0], [0.7, null, -56, -38, -22, 0, 56, 38, 22, 0], [0.75, null, -56, -38, -22, 0, 56, 38, 22, 0], [0.8, null, -60, -38, -24, 0, 60, 38, 24, 0], [1, -90, -60, -40, -26, 0, 60, 40, 26, 0], [1.25, -95, -63, -42, -28, 0, 63, 42, 28, 0], [1.5, -95, -67, -45, -32, 0, 67, 45, 32, 0], [1.75, -100, -71, -48, -34, 0, 71, 48, 34, 0], [2, -100, -71, -52, -38, 0, 71, 52, 38, 0], [2.5, -106, -80, -58, -42, 0, 80, 58, 42, 0], [3, -112, -85, -63, -48, 0, 85, 63, 48, 0], [3.5, -118, -90, -70, -53, 0, 90, 70, 53, 0], [4, -125, -95, -75, -60, 0, 95, 75, 60, 0], [4.5, -132, -100, -80, -63, 0, 100, 80, 63, 0], [5, -132, -106, -85, -71, 0, 106, 85, 71, 0], [5.5, -140, -112, -90, -75, 0, 112, 90, 75, 0], [6, -150, -118, -95, -80, 0, 118, 95, 80, 0], [8, null, -140, -118, -100, 0, 140, 118, 100, 0]], "intC": [[0.2, 38, -48, -60, null, null], [0.25, 45, 56, -71, null, null], [0.3, 53, 67, 85, null, null], [0.35, 63, 80, 100, null, null], [0.4, 71, 90, 112, null, null], [0.45, 80, 100, 125, null, null], [0.5, 90, 112, 140, 180, null], [0.6, 100, 125, 160, 200, null], [0.7, 112, 140, 180, 224, null], [0.75, 118, 150, 190, 236, null], [0.8, 125, 160, 200, 250, 315], [1, 150, 190, 236, 300, 375], [1.25, 170, 212, 265, 335, 425], [1.5, 190, 236, 300, 375, 475], [1.75, 212, 265, 335, 425, 530], [2, 236, 300, 375, 475, 600], [2.5, 280, 355, 450, 560, 710], [3, 315, 400, 500, 630, 800], [3.5, 355, 450, 560, 710, 900], [4, 375, 475, 600, 750, 950], [4.5, 425, 530, 670, 850, 1060], [5, 450, 560, 710, 900, 1120], [5.5, 475, 600, 750, 950, 1180], [6, 500, 630, 800, 1000, 1250], [8, 630, 800, 1000, 1250, 1600]], "extC": [[0.2, 36, 56, null], [0.25, 42, 67, null], [0.3, 48, 75, null], [0.35, 53, 85, null], [0.4, 60, 95, null], [0.45, 63, 100, null], [0.5, 67, 106, null], [0.6, 80, 125, null], [0.7, 90, 140, null], [0.75, 90, 140, null], [0.8, 95, 150, 236], [1, 112, 180, 280], [1.25, 132, 212, 335], [1.5, 150, 236, 375], [1.75, 170, 265, 425], [2, 180, 280, 450], [2.5, 212, 335, 530], [3, 236, 375, 600], [3.5, 265, 425, 670], [4, 300, 475, 750], [4.5, 315, 500, 800], [5, 335, 530, 850], [5.5, 355, 560, 900], [6, 375, 600, 950], [8, 450, 710, 1180]], "intP": [[0.999999, 1.4, 0.2, 40, 50, 63, null, null, null], [0.999999, 1.4, 0.25, 45, 56, 71, null, null, null], [0.999999, 1.4, 0.3, 48, 60, 75, null, null, null], [1.4, 2.8, 0.2, 42, 53, 67, null, null, null], [1.4, 2.8, 0.25, 48, 60, 75, null, null, null], [1.4, 2.8, 0.35, 53, 67, 85, null, null, null], [1.4, 2.8, 0.4, 56, 71, 90, null, null, null], [1.4, 2.8, 0.45, 60, 75, 95, null, null, null], [2.8, 5.6, 0.25, 48, 60, 75, null, null, null], [2.8, 5.6, 0.35, 56, 71, 90, null, null, null], [2.8, 5.6, 0.5, 63, 80, 100, 125, null, null], [2.8, 5.6, 0.6, 71, 90, 112, 140, null, null], [2.8, 5.6, 0.7, 75, 95, 118, 150, null, null], [2.8, 5.6, 0.75, 75, 95, 118, 150, null, null], [2.8, 5.6, 0.8, 80, 100, 125, 160, 200, 250], [5.6, 11.2, 0.25, 53, 67, 85, null, null, null], [5.6, 11.2, 0.35, 60, 75, 95, null, null, null], [5.6, 11.2, 0.5, 71, 90, 112, 140, null, null], [5.6, 11.2, 0.75, 85, 106, 132, 170, null, null], [5.6, 11.2, 1, 95, 118, 150, 190, 236, 300], [5.6, 11.2, 1.25, 100, 125, 160, 200, 250, 315], [5.6, 11.2, 1.5, 112, 140, 180, 224, 280, 355], [11.2, 22.4, 0.35, 63, 80, 100, null, null, null], [11.2, 22.4, 0.5, 75, 95, 118, 150, null, null], [11.2, 22.4, 0.75, 90, 112, 140, 180, null, null], [11.2, 22.4, 1, 100, 125, 160, 200, 250, 315], [11.2, 22.4, 1.25, 112, 140, 180, 224, 280, 355], [11.2, 22.4, 1.5, 118, 150, 190, 236, 300, 375], [11.2, 22.4, 1.75, 125, 160, 200, 250, 315, 400], [11.2, 22.4, 2, 132, 170, 212, 265, 335, 425], [22.4, 45, 0.5, 80, 100, 125, null, null, null], [22.4, 45, 0.75, 95, 118, 150, 190, null, null], [22.4, 45, 1, 106, 132, 170, 212, 265, 335], [22.4, 45, 1.5, 125, 160, 200, 250, 315, 400], [22.4, 45, 2, 140, 180, 224, 280, 355, 450], [22.4, 45, 3, 170, 212, 265, 335, 425, 530], [22.4, 45, 3.5, 180, 224, 280, 355, 450, 560], [22.4, 45, 4, 190, 236, 300, 375, 475, 600], [22.4, 45, 4.5, 200, 250, 315, 400, 500, 630], [45, 90, 0.5, 85, 106, 132, null, null, null], [45, 90, 0.75, 100, 125, 160, null, null, null], [45, 90, 1, 118, 150, 190, 236, 300, 375], [45, 90, 1.5, 132, 170, 212, 265, 335, 425], [45, 90, 2, 150, 190, 236, 300, 375, 475], [45, 90, 3, 180, 224, 280, 355, 450, 560], [45, 90, 4, 200, 250, 315, 400, 500, 630], [45, 90, 5, 212, 265, 335, 425, 530, 670], [45, 90, 5.5, 224, 280, 355, 450, 560, 710], [45, 90, 6, 236, 300, 375, 475, 600, 750], [90, 180, 0.75, 106, 132, 170, null, null, null], [90, 180, 1, 125, 160, 200, 250, null, null], [90, 180, 1.5, 140, 180, 224, 280, 355, 450], [90, 180, 2, 160, 200, 250, 315, 400, 500], [90, 180, 3, 190, 236, 300, 375, 475, 600], [90, 180, 4, 212, 265, 335, 425, 530, 670], [90, 180, 6, 250, 315, 400, 500, 630, 800], [90, 180, 8, 280, 355, 450, 560, 710, 900], [180, 355, 1.5, 150, 190, 236, 300, 375, null], [180, 355, 2, 180, 224, 280, 355, 450, 560], [180, 355, 3, 212, 265, 335, 425, 530, 670], [180, 355, 4, 236, 300, 375, 475, 600, 750], [180, 355, 6, 265, 335, 425, 530, 670, 850], [180, 355, 8, 300, 375, 475, 600, 750, 950], [355, 600, 2, 190, 236, 300, 375, 475, null], [355, 600, 4, 250, 315, 400, 500, 630, 800], [355, 600, 6, 280, 355, 450, 560, 710, 900], [355, 600, 8, 315, 400, 500, 630, 800, 1000]], "extP": [[0.999999, 1.4, 0.2, 24, 30, 38, 48, -60, -75, null, null], [0.999999, 1.4, 0.25, 26, 34, 42, 53, -67, -85, null, null], [0.999999, 1.4, 0.3, 28, 36, 45, 56, -71, -90, null, null], [1.4, 2.8, 0.2, 25, 32, 40, 50, -63, -80, null, null], [1.4, 2.8, 0.25, 28, 36, 45, 56, -71, -90, null, null], [1.4, 2.8, 0.35, 32, 40, 50, 63, 80, -100, null, null], [1.4, 2.8, 0.4, 34, 42, 53, 67, 85, -106, null, null], [1.4, 2.8, 0.45, 36, 45, 56, 71, 90, -112, null, null], [2.8, 5.6, 0.25, 28, 36, 45, 56, -71, null, null, null], [2.8, 5.6, 0.35, 34, 42, 53, 67, 85, -106, null, null], [2.8, 5.6, 0.5, 38, 48, 60, 75, 95, -118, null, null], [2.8, 5.6, 0.6, 42, 53, 67, 85, 106, -132, null, null], [2.8, 5.6, 0.7, 45, 56, 71, 90, 112, -140, null, null], [2.8, 5.6, 0.75, 45, 56, 71, 90, 112, -140, null, null], [2.8, 5.6, 0.8, 48, 60, 75, 95, 118, 150, 190, 236], [5.6, 11.2, 0.25, 32, 40, 50, 63, -80, null, null, null], [5.6, 11.2, 0.35, 36, 45, 56, 71, 90, null, null, null], [5.6, 11.2, 0.5, 42, 53, 67, 85, 106, -132, null, null], [5.6, 11.2, 0.75, 50, 63, 80, 100, 125, -160, null, null], [5.6, 11.2, 1, 56, 71, 90, 112, 140, 180, 224, 280], [5.6, 11.2, 1.25, 60, 75, 95, 118, 150, 190, 236, 300], [5.6, 11.2, 1.5, 67, 85, 106, 132, 170, 212, 265, 335], [11.2, 22.4, 0.35, 38, 48, 60, 75, 95, null, null, null], [11.2, 22.4, 0.5, 45, 56, 71, 90, 112, -140, null, null], [11.2, 22.4, 0.75, 53, 67, 85, 106, 132, -170, null, null], [11.2, 22.4, 1, 60, 75, 95, 118, 150, 190, 236, 300], [11.2, 22.4, 1.25, 67, 85, 106, 132, 170, 212, 265, 335], [11.2, 22.4, 1.5, 71, 90, 112, 140, 180, 224, 280, 355], [11.2, 22.4, 1.75, 75, 95, 118, 150, 190, 236, 300, 375], [11.2, 22.4, 2, 80, 100, 125, 160, 200, 250, 315, 400], [11.2, 22.4, 2.5, 85, 106, 132, 170, 212, 265, 335, 425], [22.4, 45, 0.5, 48, 60, 75, 95, 118, null, null, null], [22.4, 45, 0.75, 56, 71, 90, 112, 140, -180, null, null], [22.4, 45, 1, 63, 80, 100, 125, 160, 200, 250, 315], [22.4, 45, 1.5, 75, 95, 118, 150, 190, 236, 300, 375], [22.4, 45, 2, 85, 106, 132, 170, 212, 265, 335, 425], [22.4, 45, 3, 100, 125, 160, 200, 250, 315, 400, 500], [22.4, 45, 3.5, 106, 132, 170, 212, 265, 335, 425, 530], [22.4, 45, 4, 112, 140, 180, 224, 280, 355, 450, 560], [22.4, 45, 4.5, 118, 150, 190, 236, 300, 375, 475, 600], [45, 90, 0.5, 50, 63, 80, 100, 125, null, null, null], [45, 90, 0.75, 60, 75, 95, 118, 150, null, null, null], [45, 90, 1, 71, 90, 112, 140, 180, 224, 280, 355], [45, 90, 1.5, 80, 100, 125, 160, 200, 250, 315, 400], [45, 90, 2, 90, 112, 140, 180, 224, 280, 355, 450], [45, 90, 3, 106, 132, 170, 212, 265, 335, 425, 530], [45, 90, 4, 118, 150, 190, 236, 300, 375, 475, 600], [45, 90, 5, 125, 160, 200, 250, 315, 400, 500, 630], [45, 90, 5.5, 132, 170, 212, 265, 335, 425, 530, 670], [45, 90, 6, 140, 180, 224, 280, 355, 450, 560, 710], [90, 180, 0.75, 63, 80, 100, 125, 160, null, null, null], [90, 180, 1, 75, 95, 118, 150, 190, null, null, null], [90, 180, 1.5, 85, 106, 132, 170, 212, 265, 335, 425], [90, 180, 2, 95, 118, 150, 190, 236, 300, 375, 475], [90, 180, 3, 112, 140, 180, 224, 280, 355, 450, 560], [90, 180, 4, 125, 160, 200, 250, 315, 400, 500, 630], [90, 180, 6, 150, 190, 236, 300, 375, 475, 600, 750], [90, 180, 8, 170, 212, 265, 335, 425, 530, 670, 850], [180, 355, 1.5, 90, 112, 140, 180, 224, 280, 355, null], [180, 355, 2, 106, 132, 170, 212, 265, 335, 425, 530], [180, 355, 3, 125, 160, 200, 250, 315, 400, 500, 630], [180, 355, 4, 140, 180, 224, 280, 355, 450, 560, 710], [180, 355, 6, 160, 200, 250, 315, 400, 500, 630, 800], [180, 355, 8, 180, 224, 280, 355, 450, 560, 710, 900], [355, 600, 2, 112, 140, 180, 224, 280, 355, 450, null], [355, 600, 4, 150, 190, 236, 300, 375, 475, 600, 750], [355, 600, 6, 170, 212, 265, 335, 425, 530, 670, 850], [355, 600, 8, 190, 236, 300, 375, 475, 600, 750, 950]]};
+function classCode(s){return String(s).trim().replace(/\s/g,'').replace(/[НЕСнеcс]/g,function(c){return ({'Н':'H','Е':'E','С':'C','н':'h','е':'e','с':'c'})[c]||c;});}
+function tdRound(x){return Math.round(x*1000)/1000;}
+function tolCalc(o){
+ var inner=o.type==='internal',gost=o.std==='gost',d=gost?GOST_DATA:ISO_DATA;
+ assert(pos(o.D)&&pos(o.P)&&o.D>1.082532*o.P&&o.D>=1,'Проверьте номинальный Ø и шаг (для таблиц Ø от 1 мм).');
+ assert(Number.isInteger(o.n)&&o.n>=1,'Количество заходов — целое положительное число.');
+ assert(!gost||o.n===1,'Для многозаходной резьбы по ГОСТ укажите подтверждённые предельные размеры в ручном режиме.');
+ var letters=gost?(inner?'EFGH':'defgh'):(inner?'GH':'abcdefgh'),grades=inner?(gost?'456789':'45678'):(gost?'345678910':'3456789');
+ var pc=classCode(o.pc),cc=classCode(o.cc),a=pc.match(/^(\d{1,2})([A-Za-z])$/),b=cc.match(/^(\d{1,2})([A-Za-z])$/);
+ assert(a&&b&&letters.indexOf(a[2])>=0&&letters.indexOf(b[2])>=0,'Введите допустимые классы и регистр букв для выбранного стандарта.');
+ var pg=+a[1],cg=+b[1],pgs=inner?(gost?[4,5,6,7,8,9]:[4,5,6,7,8]):(gost?[3,4,5,6,7,8,9,10]:[3,4,5,6,7,8,9]);
+ var cgs=inner?[4,5,6,7,8]:[4,6,8];assert(pgs.indexOf(pg)>=0&&cgs.indexOf(cg)>=0,'Недопустимая степень точности. Укажите отдельно степень среднего Ø и вершин.');
+ var f=d.dev.find(function(r){return Math.abs(r[0]-o.P)<1e-8}),ct=(inner?d.intC:d.extC).find(function(r){return Math.abs(r[0]-o.P)<1e-8}),pt=(inner?d.intP:d.extP).find(function(r){return o.D>r[0]&&o.D<=r[1]&&Math.abs(r[2]-o.P)<1e-8;});
+ assert(f&&ct&&pt,'Для сочетания Ø и шага в выбранной таблице нет строки. Возьмите допуски из чертежа и выберите ручной режим.');
+ var positions=gost?'defghEFGH':'GHabcdefgh',pe=f[1+positions.indexOf(a[2])],ce=f[1+positions.indexOf(b[2])],pw=pt[3+pgs.indexOf(pg)],cw=ct[1+cgs.indexOf(cg)];
+ assert(pe!==null&&ce!==null&&pw!==null&&cw!==null&&finite(pe)&&finite(ce)&&finite(pw)&&finite(cw),'Для выбранного поля и размера в таблице нет допуска. Измените поле или используйте границы по чертежу.');
+ var discouraged=pw<0||cw<0;pw=Math.abs(pw);cw=Math.abs(cw);
+ if(!gost&&o.n>1)pw*=o.n===2?1.12:o.n===3?1.25:o.n===4?1.4:1.6;
+ var pbase=tdRound(o.D-.6495190528*o.P),cbase=inner?tdRound(o.D-1.0825317547*o.P):o.D;
+ var pb=pbase+pe/1000,cb=cbase+ce/1000;
+ return {pmin:tdRound(inner?pb:pb-pw/1000),pmax:tdRound(inner?pb+pw/1000:pb),cmin:tdRound(inner?cb:cb-cw/1000),cmax:tdRound(inner?cb+cw/1000:cb),pbase:pbase,cbase:cbase,discouraged:discouraged};
+}
+function tcPlan(o){
+ var inner=o.type==='internal',sg=inner?1:-1,P=o.unit==='tpi'?25.4/o.P:o.P;
+ assert(pos(P)&&pos(o.D)&&pos(o.stock)&&Number.isInteger(o.n)&&o.n>=1,'Проверьте Ø заготовки, номинал, шаг и число заходов.');
+ var auto=o.std==='gost'||o.std==='iso',L=auto?tolCalc({type:o.type,D:o.D,P:P,n:o.n,std:o.std,pc:o.pc,cc:o.cc}):{pmin:o.min,pmax:o.max,cmin:o.cmin,cmax:o.cmax};
+ assert(pos(L.pmin)&&pos(L.pmax)&&L.pmax>L.pmin&&pos(L.cmin)&&pos(L.cmax)&&L.cmax>=L.cmin,'Укажите корректные границы среднего Ø и Ø вершин.');
+ assert(inner?L.cmax<L.pmin:L.cmin>L.pmax,'Границы среднего Ø и Ø вершин противоречат типу резьбы.');
+ assert(finite(o.target)&&o.target>=0&&o.target<=100&&finite(o.corr),'Цель — 0–100%, поправка X — число.');
+ var target=L.pmin+(L.pmax-L.pmin)*o.target/100,angle=auto||o.std==='metriccustom'?60:o.angle,physical,delta,calOffset=o.corr;
+ if(o.method==='basic'){
+ assert(auto||o.std==='metriccustom','Для этой резьбы выберите геометрию V, карту пластины или пробную деталь.');
+ delta=inner?.6495190528*P:.5773502692*P;physical=target+sg*delta;
+ }else if(o.method==='v'){
+ assert(o.std!=='other'&&finite(angle)&&angle>0&&angle<180&&finite(o.radius)&&o.radius>=0,'V-метод требует симметричный профиль и известный радиус.');
+ var a=angle*Math.PI/360;delta=P/(2*Math.tan(a))-2*o.radius*(1/Math.sin(a)-1);assert(pos(delta),'Радиус слишком большой для этого шага и угла.');physical=target+sg*delta;
+ }else if(o.method==='offset'){
+ assert(pos(o.offset),'Введите радиальное расстояние по карте пластины.');physical=target+sg*2*o.offset;
+ }else {
+ assert(pos(o.trialX)&&pos(o.trialMid),'Укажите X и измеренный средний Ø пробной детали.');
+ physical=o.trialX+target-o.trialMid; // calibrated coordinate; assumes tip origin and measured stock share reference
+ }
+ var start=o.stock+calOffset,end=physical+calOffset,depth=sg*(end-start)/2,warnings=[];
+ assert(pos(end)&&pos(depth),'Нужный X не лежит в направлении резания от фактической заготовки. Проверьте размеры и привязку.');
+ if(o.stock<L.cmin-1e-8||o.stock>L.cmax+1e-8)warnings.push('Фактический Ø выступов вне поля. Проверьте подготовку: пластина не может добавить материал; полнопрофильная может подрезать выступы.');
+ if(L.discouraged)warnings.push('Значение ГОСТ в скобках — по возможности не применять.');
+ if(o.method==='basic')warnings.push('X оценочный по базовому профилю, не точный размер дна и не гарантия калибра. Уточните по карте пластины / пробной детали.');
+ if(o.method==='v')warnings.push('X относится к крайней точке идеальной круглой вершины V-пластины; профиль и привязку проверьте.');
+ if(o.method==='cal')warnings.push('Калибровка предполагает тот же инструмент и линейное изменение среднего Ø с X. Глубина от заготовки верна при совпадении её X с привязкой.');
+ if(o.target===0||o.target===100)warnings.push('Цель на границе допуска: без запаса на погрешность.');
+ if(o.method==='cal'&&sg*(target-o.trialMid)<-1e-9)warnings.push('Поправка идет против направления съёма: уже обработанную деталь так не исправить.');
+ assert(pos(o.cap)&&finite(o.finish)&&o.finish>=0&&o.finish<depth,'Чистовой припуск должен быть меньше общей глубины, максимальный черновой съём > 0.');
+ var rough=depth-o.finish,N=finite(o.count)?o.count:Math.max(1,Math.ceil(rough/(o.cap*.75)));
+ assert(Number.isInteger(N)&&N>=1&&N<=500,'Допустимо 1–500 черновых проходов.');
+ if(!finite(o.count)){while(N<500&&rough/(.75*N)>o.cap+1e-10)N++;}
+ var taper=!auto&&o.shape==='taper',z1=0,z2=0;
+ if(taper){assert(all([o.zref,o.z1,o.z2,o.slope])&&o.z1!==o.z2&&o.slope!==0,'Задайте контрольную плоскость, два Z и подписанную конусность ΔX/ΔZ.');z1=(o.z1-o.zref)*o.slope;z2=(o.z2-o.zref)*o.slope;assert(Math.min(start+z1,start+z2,end+z1,end+z2)>0,'Конус даёт неположительный X.');warnings.push('Конус: глубина предполагает заготовку с такой же конусностью; посадка контролируется в заданной плоскости.');}
+ var rows=[],sum=0;for(var i=0;i<N;i++){var cut=N===1?rough:rough*(1-.5*i/(N-1))/(.75*N);sum+=cut;rows.push({x:start+sg*2*sum,cut:cut,depth:sum});}
+ if(rows[0].cut>o.cap+1e-8)warnings.push('Первый черновой проход превышает заданный максимум. Увеличьте количество.');
+ if(o.finish>0)rows.push({x:end,cut:o.finish,depth:depth});rows[rows.length-1].x=end;
+ if(rows.some(function(r){return r.cut<.001;}))warnings.push('Есть очень малые проходы; проверьте разрешение стойки и минимальную толщину стружки.');
+ return {L:L,inner:inner,P:P,lead:P*o.n,target:target,start:start,end:end,depth:depth,rows:rows,taper:taper,z1:z1,z2:z2,warnings:warnings,physical:physical};
+}
+
+
+function threadApproach(x,inner,radial){
+ assert(pos(x)&&pos(radial),'Введите фактический Ø и положительный радиальный зазор.');
+ var approach=x+(inner?-2:2)*radial;
+ assert(pos(approach),'X подхода ≤ 0. Уменьшите радиальный зазор.');
+ return approach;
+}
+function cycleDraft(g,o){
+ assert(o.controller==='fanuc'||o.controller==='haas','Неизвестный формат стойки.');
+ assert(!g.taper&&o.n===1,'Автоматический G76 поддерживает только однозаходную цилиндрическую резьбу. Для конуса и многозаходной сохранён расчёт геометрии.');
+ assert(o.confirm,'Подтвердите формат стойки, единицы, настройки и расположение траектории.');
+ assert(all([o.zstart,o.zend])&&Math.abs(o.zend-o.zstart)>1e-8,'Введите разные Z старта и конца цикла.');
+ assert(o.inc===.001||o.inc===.0001,'Укажите разрешение стойки.');
+ assert(pos(o.min)&&finite(o.finish)&&o.finish>=0&&o.finish<g.depth,'Проверьте минимальный съём и чистовой припуск.');
+ var sg=g.inner?1:-1,places=o.inc===.001?3:4,N=function(v){return Math.round(v/o.inc);},R=function(v){return N(v)*o.inc;},V=function(v){return R(v).toFixed(places);};
+ var xEnd=R(g.end),rawApproach=threadApproach(g.start,g.inner,o.clear),xApproach=(g.inner?Math.floor(rawApproach/o.inc+1e-8):Math.ceil(rawApproach/o.inc-1e-8))*o.inc;
+ var kUnits=N(sg*(xEnd-g.start)/2),k=kUnits*o.inc,firstRaw=finite(o.first)?o.first:g.rows[0].cut,firstUnits=Math.floor(firstRaw/o.inc+1e-8),minUnits=N(o.min),finish=R(o.finish),first=firstUnits*o.inc;
+ var crest=xEnd-sg*2*k,lead=R(g.lead),zs=R(o.zstart),ze=R(o.zend);
+ assert(pos(xApproach)&&pos(xEnd)&&pos(k)&&pos(first)&&minUnits>=1&&firstUnits>=minUnits,'Слишком маленькая глубина прохода или минимальный съём превышает первый (с учётом разрешения стойки).');
+ assert(first<=k-finish+1e-9&&first<=o.cap+1e-9&&finish<k,'Первый проход / припуск выходит за общую глубину или заданный максимум.');
+ assert(pos(lead)&&zs!==ze&&sg*(crest-xApproach)>0,'Проверьте ход, Z и X подхода после округления.');
+ // Lead rounding must not silently distort pitch, especially inch threads converted to mm.
+ assert(Math.abs(lead-g.lead)<=1e-8||o.inc===.0001,'Ход не представим точно с выбранным разрешением. Проверьте допустимую точность подачи/единицы стойки; выберите подтверждённое разрешение 0,0001.');
+ if(o.inc===.0001)assert(Math.abs(lead-g.lead)<=.00005001,'Невозможно представить ход при выбранном разрешении.');
+ var angle=o.angle;
+ assert(Number.isInteger(angle)&&angle>=0&&angle<=120,'Проверьте угол пластины.');
+ var lines=['(VERIFY START X'+V(xApproach)+' Z'+V(zs)+')','(G21 X DIAMETER - CHECK SETUP)'];
+ if(o.controller==='fanuc'){
+  assert([0,29,30,55,60,80].indexOf(angle)>=0,'FANUC двухстрочный: допускается угол 0, 29, 30, 55, 60 или 80.');
+  assert(Number.isInteger(o.repeats)&&o.repeats>=1&&o.repeats<=99&&finite(o.chamfer)&&o.chamfer>=0&&o.chamfer<=9.9&&Math.abs(o.chamfer*10-Math.round(o.chamfer*10))<1e-8,'Проверьте число чистовых повторов и фаску с шагом 0,1 хода.');
+  var r=Math.round(o.chamfer*10),two=function(a){return ('0'+a).slice(-2);};
+  assert(r/10*g.lead<Math.abs(ze-zs),'Фаска выхода длиннее цикла.');
+  lines.push('G76 P'+two(o.repeats)+two(r)+two(angle)+' Q'+minUnits+' R'+V(finish));
+  lines.push('G76 X'+V(xEnd)+' Z'+V(ze)+' R0.0 P'+kUnits+' Q'+firstUnits+' F'+V(lead));
+ }else{
+  assert([1,2,3,4].indexOf(o.haasMethod)>=0,'Выберите способ врезания HAAS.');
+  lines.push('G76 X'+V(xEnd)+' Z'+V(ze)+' K'+V(k)+' D'+V(first)+' A'+angle+' P'+o.haasMethod+' F'+V(lead));
+ }
+ return {code:lines.join('\n'),xApproach:xApproach,xEnd:xEnd,first:first,firstX:crest+sg*2*first,k:k,crest:crest,zs:zs,ze:ze,lead:lead,finish:finish,min:minUnits*o.inc};
+}
+
+
+function ncNumber(v,p){assert(finite(v),'Нет числового значения для кода.');var q=Number(v.toFixed(p));return (Object.is(q,-0)?0:q).toFixed(p);}
+function ncPoint(v,p){assert(v&&all([v.x,v.z])&&v.x>=0,'Недопустимая точка X/Z.');return 'X'+ncNumber(v.x,p)+' Z'+ncNumber(v.z,p);}
+function ncArc(A,B,C,R,p,f){
+ var az=A.z-C.z,ax=(A.x-C.x)/2,bz=B.z-C.z,bx=(B.x-C.x)/2;
+ assert(pos(R)&&pos(Math.hypot(az,ax))&&pos(Math.hypot(bz,bx)),'Некорректный радиус.');
+ var cross=az*bx-ax*bz,dot=az*bz+ax*bx, turn=Math.atan2(cross,dot);
+ assert(Math.abs(turn)>1e-8&&Math.abs(Math.abs(turn)-Math.PI)>1e-7,'Для точно полукруглой дуги направление неоднозначно. Разделите её на два участка.');
+ var a={x:Number(ncNumber(A.x,p)),z:Number(ncNumber(A.z,p))},b={x:Number(ncNumber(B.x,p)),z:Number(ncNumber(B.z,p))},r=Number(ncNumber(R,p));
+ var d=Math.hypot((b.x-a.x)/2,b.z-a.z);assert(pos(d)&&d<=2*r+1e-10,'Дуга после округления не помещается. Увеличьте точность.');
+ return (turn<0?'G02 ':'G03 ')+ncPoint(B,p)+' R'+ncNumber(R,p)+' F'+ncNumber(f,p);
+}
+function ncLinear(A,B,p,f){assert(pos(f)&&Number(ncNumber(f,p))>0,'Введите положительную подачу, отличную от нуля после округления.');assert(ncPoint(A,p)!==ncPoint(B,p),'Точки совпадают после округления.');return ['(VERIFY START '+ncPoint(A,p)+')','G18 G21 G99','G01 '+ncPoint(B,p)+' F'+ncNumber(f,p)];}
+function ncMake(kind,o){
+ var ctl=o.ctl,p=o.p,f=o.f,fan=ctl==='fanuc',fmt=function(x){return ncNumber(x,p);},feed=function(){assert(pos(f)&&Number(fmt(f))>0,'Введите подачу в мм/об.');return ' F'+fmt(f);},units=function(x){assert(pos(x),'Введите шаг > 0.');var n=Math.round(x*Math.pow(10,p));assert(n>0&&Math.abs(n/Math.pow(10,p)-x)<1e-8,'Шаг не представим при выбранной точности.');return n;},lines=[];
+ assert((fan||ctl==='haas')&&(p===3||p===4),'Выберите тип стойки и точность.');
+ if(kind==='line')return ncLinear(o.A,o.B,p,f);
+ if(kind==='arc'){feed();return ['(VERIFY START '+ncPoint(o.A,p)+')','G18 G21 G99',ncArc(o.A,o.B,o.C,o.R,p,f)];}
+ if(kind==='drill'){
+  feed();assert(all([o.zstart,o.zend,o.face])&&Math.sign(o.zend-o.face)===o.dir&&Math.sign(o.zstart-o.face)===-o.dir,'Укажите подход снаружи детали и конец сверления в направлении вглубь.');
+  assert(fmt(o.zstart)!==fmt(o.zend),'Начало и конец совпали после округления.');
+  lines=['(VERIFY START X0 Z'+fmt(o.zstart)+')','G18 G21 G99'];
+  if(o.mode==='line')lines.push('G01 Z'+fmt(o.zend)+feed());
+  else {assert(o.dir===-1,'Автоциклы сверления предусмотрены только в направлении Z−; для другой схемы используйте проверенный G01.');assert(pos(o.peck)&&o.peck<=Math.abs(o.zend-o.zstart),'Проверьте шаг сверления.');
+   if(fan){assert(pos(o.ret)&&o.ret<o.peck,'Укажите отскок G74 меньше шага.');lines.push('G74 R'+fmt(o.ret),'G74 Z'+fmt(o.zend)+' Q'+units(o.peck)+feed());}
+   else {lines.push('G83 Z'+fmt(o.zend)+' R'+fmt(o.zstart)+' Q'+fmt(o.peck)+feed(),'G80');}
+  }return lines;
+ }
+ if(kind==='part'){
+  feed();assert(pos(o.stock)&&pos(o.start)&&finite(o.end)&&o.start>o.stock&&o.end>=0&&o.end<o.stock&&finite(o.z),'Проверьте Ø заготовки, X подхода снаружи и X дна ниже Ø заготовки.');
+  assert(Number(fmt(o.start))>Number(fmt(o.stock))&&Number(fmt(o.end))<Number(fmt(o.stock)),'После округления X подхода / конца недопустимы.');
+  lines=['(VERIFY START X'+fmt(o.start)+' Z'+fmt(o.z)+')','G18 G21 G99'];
+  if(o.mode==='line')lines.push('G01 X'+fmt(o.end)+feed());
+  else {assert(o.end>0,'G75 здесь только для канавки с ненулевым дном; отрезку до центра рассчитывайте отдельно.');assert(pos(o.peck)&&o.peck<=(o.start-o.end)/2,'Радиальный шаг G75 слишком большой.');
+   if(fan){assert(pos(o.ret)&&o.ret<o.peck,'Укажите отскок G75 меньше шага.');lines.push('G75 R'+fmt(o.ret),'G75 X'+fmt(o.end)+' P'+units(o.peck)+feed());}
+   else lines.push('G75 X'+fmt(o.end)+' I'+fmt(o.peck)+feed());
+  }return lines;
+ }
+ if(kind==='thread'){assert(o.confirm&&o.n===1,'Подтвердите фазу, однозаходную резьбу, начало, конец и выход.');assert(pos(o.x)&&all([o.z1,o.z2])&&fmt(o.z1)!==fmt(o.z2)&&pos(o.lead),'Проверьте X/Z и ход.');assert(Math.abs(Number(fmt(o.lead))-o.lead)<1e-8,'Ход не представим с выбранной точностью.');return ['(VERIFY START X'+fmt(o.x)+' Z'+fmt(o.z1)+')','G18 G21 G99','G32 Z'+fmt(o.z2)+' F'+fmt(o.lead),'(VERIFY EXIT AND CANCEL G32)'];}
+ if(kind==='speed'){feed();assert(pos(o.max)&&Number.isInteger(o.max)&&pos(o.n)&&o.max>=1,'Введите подтверждённый целый лимит оборотов.');assert(o.n<=o.max,'Расчётные обороты выше введённого лимита.');return o.mode==='css'?['G21','G50 S'+o.max,'G96 S'+fmt(o.v),'G99 F'+fmt(f)]:['G21','G97 S'+Math.round(o.n),'G99 F'+fmt(f)];}
+ assert(false,'Неизвестная операция.');
+}
+
+if(typeof module!=='undefined' &&module.exports){module.exports={ncMake:ncMake,threadApproach:threadApproach,cycleDraft:cycleDraft,tolCalc:tolCalc,tcPlan:tcPlan,readAngle:readAngle,writeAngle:writeAngle,chamfer:chamfer,cone:cone,fillet:fillet,arc:arc,sag:sag,drill:drill,part:part,thread:thread,speed:speed,lineComp:lineComp,tangentFillet:tangentFillet,arcComp:arcComp,threadPath:threadPath,screwGroove:screwGroove,screwTip:screwTip};}
+if(typeof document==='undefined')return;
+var E=function(i){return document.getElementById(i);},val=function(i){return E(i).value;},num=function(i){var s=val(i).trim().replace(',','.');return s===''?NaN:Number(s);},show=function(i,b){E(i).hidden=!b;},set=function(i,v){E(i).value=String(v);};
+function fmt(v,p){p=p===undefined?3:p;if(v===null)return '—';if(!finite(v))return '—';var y=Math.abs(v)<0.5*Math.pow(10,-p)?0:v;return y.toFixed(p);}
+function metric(id,items){E(id).innerHTML=items.map(function(i){return '<div class="metric'+(i[2]?' primary':'')+'"><span>'+i[0]+'</span><strong>'+i[1]+'</strong></div>';}).join('');}
+function coords(id,a,b,p,reverse){var x=reverse?[['B · плоскость',b],['A · тело',a]]:[['A · тело',a],['B · плоскость',b]];E(id).innerHTML=x.map(function(r){return '<tr><td>'+r[0]+'</td><td class="mono">'+fmt(r[1].x,p)+'</td><td class="mono">'+fmt(r[1].z,p)+'</td></tr>';}).join('');}
+function attempt(err,out,fn){try{fn();E(err).textContent='';if(out)show(out,true);}catch(e){E(err).textContent=e.message;if(out)show(out,false);}}
+function simple(err,out,fn){try{fn();E(err).textContent='';show(out,true);}catch(e){E(err).textContent=e.message;show(out,false);}}
+function on(ids,fn){ids.split(' ').forEach(function(id){E(id).addEventListener('input',fn);E(id).addEventListener('change',fn);});}
+function seg(x1,y1,x2,y2,color,width,dash){return '<path d="M'+x1+' '+y1+' L'+x2+' '+y2+'" fill="none" stroke="'+color+'" stroke-width="'+(width||1.5)+'"'+(dash?' stroke-dasharray="5 4"':'')+'/>';}
+function dot(x,y){return '<circle cx="'+x+'" cy="'+y+'" r="4.2" fill="#62dea5" stroke="#10161c" stroke-width="1.5"/>';}
+function txt(x,y,s,anchor,color){return '<text x="'+x+'" y="'+y+'" font-family="Arial,sans-serif" font-size="12" fill="'+(color||'#c3d0dc')+'" text-anchor="'+(anchor||'start')+'">'+s+'</text>';}
+function path(pts){return pts.map(function(p,i){return (i?'L':'M')+p[0]+' '+p[1];}).join(' ');}
+function drawLine(svg,A,B,material,angle,p){
+ var minZ=Math.min(A.z,B.z),maxZ=Math.max(A.z,B.z),minR=Math.min(A.x,B.x)/2,maxR=Math.max(A.x,B.x)/2,scale=Math.min(184/Math.max(maxZ-minZ,1e-12),100/Math.max(maxR-minR,1e-12));
+ var midZ=(minZ+maxZ)/2,midR=(minR+maxR)/2;
+ function point(P){return [180+(P.z-midZ)*scale,112-(P.x/2-midR)*scale];}
+ var a=point(A),b=point(B),out='',toward=a[0]<b[0]?-1:1,ax=a[0]+toward*30,by=material==='inner'?42:181;
+ if(material){var poly=[[ax,a[1]],a,b,[b[0],by],[ax,by]];out+='<path d="'+path(poly)+' Z" fill="#263947" stroke="#718699" stroke-width="1.3"/>';out+=seg(b[0],38,b[0],186,'#718699',1,true);}
+ out+=seg(a[0],a[1],b[0],a[1],'#afbecb',1,true)+seg(b[0],a[1],b[0],b[1],'#afbecb',1,true);
+ out+=seg(a[0],a[1],b[0],b[1],'#62dea5',3)+dot(a[0],a[1])+dot(b[0],b[1]);
+ // Separate the point labels vertically, even for nearly horizontal or vertical slopes.
+ out+=txt(a[0],a[1]+(a[1]<=b[1]?-10:18),'A','middle','#62dea5')+txt(b[0],b[1]+(b[1]<=a[1]?-10:18),'B','middle','#62dea5');
+ out+=txt(12,19,'θ к Z = '+fmt(angle,3)+'°')+txt(348,19,'|ΔZ| '+fmt(Math.abs(B.z-A.z),p),'end');
+ out+=txt(12,211,'|ΔX| '+fmt(Math.abs(B.x-A.x),p))+seg(300,205,345,205,'#aebdcb',1.3)+seg(345,205,339,201,'#aebdcb',1.3)+seg(345,205,339,209,'#aebdcb',1.3)+txt(291,209,'Z','end');
+ out+=seg(300,205,300,171,'#aebdcb',1.3)+seg(300,171,296,177,'#aebdcb',1.3)+seg(300,171,304,177,'#aebdcb',1.3)+txt(306,178,'X/2');
+ E(svg).innerHTML=out;
+}
+var presets={
+hex:{b:30,d:29.85,a:16,ref:'face',L:8,pl:'front',hint:'Наружная фаска на шестиграннике. S — размер под ключ, Ø по вершинам = 2S/√3.'},
+hole:{b:20.5,d:22.5,a:120,ref:'cone',L:8,pl:'rear',hint:'Задняя или передняя внутренняя фаска. Для задней без перехвата выберите задний торец.'},
+round:{b:30,d:28,a:45,ref:'face',L:20,pl:'front',hint:'Вал, втулка, круглый пруток. Введите реальный наружный диаметр.'},
+head:{b:13,d:12.8,a:30,ref:'face',L:5.3,pl:'front',hint:'Фаска головки болта сверху или снизу. Для нижней кромки головки задайте её высоту как L либо произвольную Z.'},
+tip:{b:8,d:6.8,a:45,ref:'face',L:30,pl:'front',hint:'Заходная фаска резьбового стержня. Диаметр тела — фактический наружный диаметр до фаски.'},
+shoulder:{b:8,d:10,a:45,ref:'axis',L:5.3,pl:'custom',hint:'Скос перехода от диаметра стержня к большему диаметру на плоскости уступа. Введите Z уступа и сторону, где находится стержень. Для скоса наружной кромки головки выберите «фаска головки».'}};
+var reversed=false,copyText='';
+function applyPreset(){var t=val('cType'),p=presets[t];set('cBody',p.b);set('cFace',p.d);set('cAng',p.a);set('cRef',p.ref);set('cTh',p.L);set('cPlane',p.pl);set('cZ',-p.L);set('cDir','-1');set('cSolve',t==='head'||t==='tip'?'d':'z');set('cLen','0.7');set('cWidth','0.5');reversed=false;cUpdate();}
+function cUpdate(){
+ var t=val('cType'),m=val('cSolve'),ref=val('cRef'),pl=val('cPlane'),p=Number(val('cPrec'));
+ E('presetHint').textContent=presets[t].hint;E('cBodyLabel').textContent=t==='hex'||t==='head'?'Размер под ключ S, мм':t==='hole'?'Диаметр отверстия, мм':'Диаметр тела / стержня, мм';
+ show('cFaceField',m==='z'||m==='a');show('cWidthField',m==='dr');show('cLenField',m==='d'||m==='a');show('cAngField',m!=='a');show('cSliderField',m!=='a');show('cZField',pl==='custom');show('cDirField',pl==='custom');show('cThField',pl!=='custom');
+ var ranges={face:[0.1,89.9],axis:[0.1,89.9],cone:[0.1,179.9],reflex:[180.1,359.9],supp:[90.1,179.9]},rr=ranges[ref];
+ E('cSlider').min=rr[0];E('cSlider').max=rr[1];if(finite(num('cAng')))E('cSlider').value=Math.max(rr[0],Math.min(rr[1],num('cAng')));
+ E('cAngleHint').textContent=ref==='reflex'?'Пример: 190° снаружи конуса = 170° полный угол = 85° к Z. Используйте только при таком обозначении на чертеже.':ref==='cone'?'Пример: полный угол 120° = 60° к Z = 30° от торца.':ref==='supp'?'Пример: тупой угол 120° с осью соответствует острому углу 60° к Z.':'Острый угол между линией фаски и указанной базой.';
+ copyText='';
+ attempt('cError','cOut',function(){
+ var g=chamfer({type:t,body:num('cBody'),face:num('cFace'),angle:num('cAng'),len:num('cLen'),width:num('cWidth'),solve:m,ref:ref,plane:pl,th:num('cTh'),z:num('cZ'),dir:Number(val('cDir'))});
+ var material=t==='hole'?'inner':'outer';
+ drawLine('cSvg',g.A,g.B,material,g.theta,p);
+ metric('cMetrics',[
+ ['Глубина по Z',fmt(g.L,p)+' мм',m==='z'],['Диаметр на торце (X B)',fmt(g.face,p)+' мм',m==='d'||m==='dr'||m==='s'],['Угол в выбранном отсчёте',fmt(g.angle,3)+'°',m==='a'],['Ø тела / по вершинам',fmt(g.body,p)+' мм'],['Радиальный перепад',fmt(g.dr,p)+' мм'],['Перепад X (диаметр)',fmt(g.dr*2,p)+' мм'],['Угол от торца',fmt(90-g.theta,3)+'°'],['Угол к оси Z',fmt(g.theta,3)+'°']]);
+ coords('cCoords',g.A,g.B,p,reversed);
+ E('cStart').textContent='Если точить от торца к телу: начало B = X'+fmt(g.B.x,p)+' Z'+fmt(g.B.z,p)+' → конец A = X'+fmt(g.A.x,p)+' Z'+fmt(g.A.z,p)+'. Обратный проход — A → B. Это точки самой фаски.';
+ attempt('cCompErr','cCompOut',function(){var nose=num('cNose'),mode=val('cComp'),q=lineComp(g.A,g.B,nose,mode==='center'?(t==='hole'?-1:1):0,num('cOffX'),num('cOffZ'));coords('cCompRows',q.A,q.B,p,reversed);E('cCompInfo').textContent='Итоговое смещение X '+fmt(q.dx,p)+' мм по диаметру, Z '+fmt(q.dz,p)+' мм. '+(mode==='center'?'Смещённая линия относится к центру вершины с добавленными поправками.':'Радиус сохранён для справки; применены только ручные поправки.');});
+ E('cNote').innerHTML=g.hex&&g.face>num('cBody')?'<div class="notice">Ø торца больше размера S. Фаска касается углов шестигранника и прерывается на гранях.</div>':'';
+ E('cFormula').textContent='|ΔZ| = |ΔX| / (2 × tan θ). θ — острый угол к оси Z. X в диаметрах; знак Z задан направлением от торца.';
+ var a=reversed?g.B:g.A,b=reversed?g.A:g.B;copyText=(reversed?'B':'A')+' X'+fmt(a.x,p)+' Z'+fmt(a.z,p)+'\n'+(reversed?'A':'B')+' X'+fmt(b.x,p)+' Z'+fmt(b.z,p)+'\nΔZ '+fmt(g.L,p)+' мм';
+ });
+}
+function kUpdate(){var m=val('kSolve');show('kX2F',m!=='x');show('kZ2F',m!=='z');show('kAField',m!=='angle');show('kSignF',m!=='angle');
+ attempt('kError','kOut',function(){var g=cone({x1:num('kX1'),z1:num('kZ1'),x2:num('kX2'),z2:num('kZ2'),angle:num('kA'),solve:m,sign:Number(val('kSign'))});drawLine('kSvg',g.A,g.B,null,g.theta,3);metric('kMetrics',[['Угол к Z',fmt(g.theta)+'°',true],['Угол от торца',fmt(90-g.theta)+'°'],['ΔX (диаметр)',fmt(g.dx)+' мм'],['ΔZ',fmt(g.dz)+' мм'],['Длина образующей',fmt(g.len)+' мм'],['Конусность',g.taper===null?'—':fmt(g.taper,5)]]);E('kCoords').innerHTML='<tr><td>A</td><td class="mono">'+fmt(g.A.x)+'</td><td class="mono">'+fmt(g.A.z)+'</td></tr><tr><td>B</td><td class="mono">'+fmt(g.B.x)+'</td><td class="mono">'+fmt(g.B.z)+'</td></tr>';});}
+function projectPoints(pts){var zs=pts.map(function(p){return p.z;}),rs=pts.map(function(p){return p.x;}),loZ=Math.min.apply(null,zs),hiZ=Math.max.apply(null,zs),loR=Math.min.apply(null,rs),hiR=Math.max.apply(null,rs),sc=Math.min(250/Math.max(hiZ-loZ,1e-12),144/Math.max(hiR-loR,1e-12));return function(p){return [180+(p.z-(hiZ+loZ)/2)*sc,112-(p.x-(hiR+loR)/2)*sc];};}
+function arcView(svg,pts,extras){var list=pts.concat(extras||[]),P=projectPoints(list),a=P(pts[0]),b=P(pts[pts.length-1]),markup=seg(a[0],a[1],b[0],b[1],'#899aa9',1,true);markup+='<path d="'+path(pts.map(P))+'" stroke="#62dea5" stroke-width="3" fill="none"/>'+dot(a[0],a[1])+dot(b[0],b[1])+txt(a[0]-8,a[1]-8,'A','end')+txt(b[0]+8,b[1]+15,'B');
+ if(extras&&extras.length){var c=P(extras[0]);markup+=seg(c[0],c[1],a[0],a[1],'#899aa9',1,true)+seg(c[0],c[1],b[0],b[1],'#899aa9',1,true)+dot(c[0],c[1])+txt(c[0]+8,c[1]-8,'C');}
+ E(svg).innerHTML=markup;}
+function rUpdate(){var m=val('rMode');show('rPoints',m==='points');show('rpHelp',m==='points');show('rpResult',false);show('rFillet',m==='fillet');show('rArc',m==='arc');show('rSag',m==='sag');attempt('rError','rOut',function(){var g,pts=[],i,a;
+ if(m==='points'){
+ g=tangentFillet({P:{x:num('rpX1'),z:num('rpZ1')},V:{x:num('rpXV'),z:num('rpZV')},Q:{x:num('rpX2'),z:num('rpZ2')},R:num('rpR')});
+ var aa=Math.atan2((g.A.x-g.C.x)/2,g.A.z-g.C.z),bb=Math.atan2((g.B.x-g.C.x)/2,g.B.z-g.C.z),dd=(bb-aa+3*PI)%(2*PI)-PI;
+ for(i=0;i<=60;i++){a=aa+dd*i/60;pts.push({z:g.C.z+g.R*Math.cos(a),x:g.C.x/2+g.R*Math.sin(a)});}
+ arcView('rSvg',pts,[{z:g.C.z,x:g.C.x/2}]);metric('rMetrics',[['Радиус детали',fmt(g.R)+' мм',true],['Отступ от вершины по каждой прямой',fmt(g.offset)+' мм'],['Угол между прямыми',fmt(g.angle)+'°'],['Угол дуги',fmt(g.sweep)+'°']]);radiusResult(g);
+ }
+ else if(m==='fillet'){g=fillet(num('rR'),num('rA'));var half=g.angle*rad/2,v={z:0,x:0},C={z:g.center,x:0},t1={z:g.offset*Math.cos(half),x:g.offset*Math.sin(half)},t2={z:t1.z,x:-t1.x},start=Math.atan2(t1.x,t1.z-C.z),delta=g.sweep*rad;for(i=0;i<=60;i++){a=start+i*delta/60;pts.push({z:C.z+g.R*Math.cos(a),x:g.R*Math.sin(a)});}var P=projectPoints(pts.concat([v,C,{z:t1.z*1.35,x:t1.x*1.35},{z:t2.z*1.35,x:t2.x*1.35}])),vp=P(v),ap=P(t1),bp=P(t2),cp=P(C),q1=P({z:t1.z*1.35,x:t1.x*1.35}),q2=P({z:t2.z*1.35,x:t2.x*1.35});E('rSvg').innerHTML=seg(vp[0],vp[1],q1[0],q1[1],'#899aa9',1.6)+seg(vp[0],vp[1],q2[0],q2[1],'#899aa9',1.6)+seg(cp[0],cp[1],ap[0],ap[1],'#899aa9',1,true)+seg(cp[0],cp[1],bp[0],bp[1],'#899aa9',1,true)+'<path d="'+path(pts.map(P))+'" fill="none" stroke="#62dea5" stroke-width="3"/>'+dot(ap[0],ap[1])+dot(bp[0],bp[1])+txt(vp[0]-7,vp[1]-8,'V','end')+txt(ap[0],ap[1]-8,'A','middle')+txt(bp[0],bp[1]+16,'B','middle')+txt(cp[0]+8,cp[1],'C');
+ metric('rMetrics',[['Отступ касания от вершины',fmt(g.offset)+' мм',true],['Расстояние до центра от вершины',fmt(g.center)+' мм'],['Угол дуги',fmt(g.sweep)+'°'],['Длина дуги',fmt(g.R*g.sweep*rad)+' мм']]);}
+ else if(m==='arc'){g=arc({x1:num('rX1'),z1:num('rZ1'),x2:num('rX2'),z2:num('rZ2'),R:num('rRA'),side:Number(val('rSide'))});for(i=0;i<=60;i++){a=g.a1+g.delta*i/60;pts.push({z:g.C.z+g.R*Math.cos(a),x:g.C.x+g.R*Math.sin(a)});}arcView('rSvg',pts,[g.C]);metric('rMetrics',[['X центра (диаметр)',fmt(g.C.x*2)+' мм',true],['Z центра',fmt(g.C.z)+' мм',true],['Хорда',fmt(g.c)+' мм'],['Угол меньшей дуги',fmt(g.sweep)+'°'],['Длина дуги',fmt(g.R*g.sweep*rad)+' мм'],['Стрела подъёма',fmt(g.h)+' мм']]);radiusResult({A:{x:g.A.x*2,z:g.A.z},B:{x:g.B.x*2,z:g.B.z},C:{x:g.C.x*2,z:g.C.z},R:g.R});}
+ else {var c=num('rC'),h=num('rH');g=sag(c,h);var center={z:0,x:h-g.R},s=Math.asin(Math.min(1,c/(2*g.R)));for(i=0;i<=60;i++){a=-s+2*s*i/60;pts.push({z:g.R*Math.sin(a),x:center.x+g.R*Math.cos(a)});}arcView('rSvg',pts,[]);metric('rMetrics',[['Радиус R',fmt(g.R)+' мм',true],['Угол дуги',fmt(g.sweep)+'°'],['Длина дуги',fmt(g.R*g.sweep*rad)+' мм']]);}
+ });}
+function pointRows(id,rows){E(id).innerHTML=rows.map(function(r){return '<tr><td>'+r[0]+'</td><td class="mono">'+fmt(r[1].x,4)+'</td><td class="mono">'+fmt(r[1].z,4)+'</td></tr>';}).join('');}
+function radiusResult(g){show('rpResult',true);pointRows('rpRows',[['A · начало',g.A],['B · конец',g.B],['C · центр',g.C]]);attempt('rpCompErr','rpCompOut',function(){var q=arcComp(g,num('rpNose'),Number(val('rpComp')),num('rpOffX'),num('rpOffZ'));pointRows('rpCompRows',[['A · начало',q.A],['B · конец',q.B],['C · центр',q.C]]);E('rpCompInfo').textContent='Расчётный радиус линии: '+fmt(q.R,4)+' мм. Поправки добавлены к координатам.';});}
+function tPathUpdate(){
+ var modeAuto=val('tClearMode')==='auto';show('tStockField',modeAuto);show('tRadField',modeAuto);show('tManualClear',!modeAuto);
+ attempt('tPathErr','tPathOut',function(){
+ var base=thread({D:num('tD'),P:num('tP'),n:num('tN'),rpm:num('tRpm')});
+ var autoClear=val('tClearMode')==='auto',stock=num('tStockD'),clear=autoClear?(finite(stock)?threadApproach(stock,val('tType')==='internal',num('tRadClear')):NaN):num('tClearX');
+ show('tStockField',autoClear);show('tRadField',autoClear);show('tManualClear',!autoClear);
+ var g=threadPath({z1:num('tZ1'),z2:num('tZ2'),lead:base.lead,inlet:num('tIn'),exit:num('tExit'),units:val('tUnits'),avIn:num('tAvailIn'),avOut:num('tAvailOut'),cut:num('tCutX'),clear:clear,type:val('tType'),offx:num('tOffX'),offz:num('tOffZ'),nose:num('tNose')});
+ metric('tPathMetrics',[['Z начала захода',fmt(g.start)+' мм',true],['Z конца прохода',fmt(g.end)+' мм',true],['Общая длина',fmt(g.length)+' мм'],['Ход F',fmt(base.lead)+' мм/об'],['Запас захода',fmt(g.a)+' мм'],['Запас выхода',fmt(g.b)+' мм']]);
+ var r=[['X подхода (проверить зону)',g.clear,g.start],['Врезание на проход',g.X,g.start],['Начало полного профиля',g.X,g.z1],['Конец полного профиля',g.X,g.z2],['Конец прохода',g.X,g.end],['Отвод (проверить зону)',g.clear,g.end]];
+ E('tPathRows').innerHTML=r.map(function(a){return '<tr><td>'+a[0]+'</td><td class="mono">'+fmt(a[1])+'</td><td class="mono">'+fmt(a[2])+'</td></tr>';}).join('');
+ E('tPathNote').textContent=g.warnings.join(' ')+' '+(g.X===null||g.clear===null?'Введите X прохода и фактический Ø под резьбу (или X отвода вручную).':'Сверьте X с фактическим диаметром, оправкой и профилем.');E('tPathNote').className=g.warnings.length?'notice':'sub';
+ var min=Math.min(g.start,g.end),span=Math.abs(g.end-g.start);function px(z){return 30+300*(z-min)/span;}
+ var p0=px(g.start),p1=px(g.z1),p2=px(g.z2),p3=px(g.end);
+ E('tSvg').innerHTML=seg(p0,65,p1,65,'#ffd295',5)+seg(p1,65,p2,65,'#62dea5',8)+seg(p2,65,p3,65,'#ffd295',5)+dot(p0,65)+dot(p3,65)+txt(180,20,'Зелёный — полный профиль','middle')+txt(p0,50,'Старт',p0<180?'start':'end')+txt(p3,92,'Конец',p3<180?'start':'end')+txt(180,123,'Z →','middle')+txt(30,142,fmt(min),'start')+txt(330,142,fmt(min+span),'end');
+ });
+}
+function dUpdate(){simple('dError','dMetrics',function(){var g=drill({D:num('dD'),a:num('dA'),L:num('dL'),extra:num('dExtra'),Z:num('dZ'),sign:Number(val('dSign'))});metric('dMetrics',[['Высота вершины',fmt(g.h)+' мм'],['Глубина по острию',fmt(g.depth)+' мм'],['Z по полному Ø',fmt(g.fullZ)+' мм'],['Z по острию',fmt(g.tipZ)+' мм',true]]);});}
+function pUpdate(){simple('pError','pMetrics',function(){var g=part({L:num('pL'),W:num('pW'),q:num('pQ'),Z:num('pZ'),sign:Number(val('pSign'))});metric('pMetrics',[['Z кромки со стороны детали',fmt(g.part)+' мм',true],['Z середины пластины',fmt(g.mid)+' мм'],['Z кромки со стороны прутка',fmt(g.bar)+' мм'],['Длина с прорезью',fmt(g.advance)+' мм']]);});}
+function tUpdate(){simple('tError','tMetrics',function(){var g=thread({D:num('tD'),P:num('tP'),n:num('tN'),rpm:num('tRpm')});metric('tMetrics',[['Средний Ø (базовый)',fmt(g.pitch)+' мм'],['Малый Ø внутренней резьбы (базовый)',fmt(g.minor)+' мм'],['Сверло под метчик (приближённо)',fmt(g.tap)+' мм'],['Ход за оборот',fmt(g.lead)+' мм',true],['Осевая скорость при n',fmt(g.feed,1)+' мм/мин']]);});}
+function scUpdate(){attempt('scError','scOut',function(){
+ var o={D:num('scD'),root:num('scRoot'),pitch:num('scP'),n:num('scN'),floor:num('scW'),blade:num('scB'),left:num('scLeft'),right:num('scRight'),step:num('scStep'),len:num('scLen')},g=screwGroove(o);
+ metric('scMetrics',[['Глубина канавки по радиусу',fmt(g.H)+' мм',true],['Ширина канавки у вершины',fmt(g.top)+' мм'],['Ширина гребня у Ø заготовки',fmt(g.crest)+' мм'],['Ход F',fmt(g.lead)+' мм/об',true],['Оборотов на длину резьбы',fmt(g.turns)],['Малый Ø',fmt(o.root)+' мм']]);
+ E('scRows').innerHTML=g.rows.map(function(r){return '<tr><td>'+fmt(r.depth)+'</td><td class="mono">'+fmt(r.X)+'</td><td>'+fmt(r.width)+'</td><td class="mono">'+(r.min===null?'не входит':fmt(r.min))+'</td><td class="mono">'+(r.max===null?'—':fmt(r.max))+'</td></tr>';}).join('');
+ E('scWarn').textContent=g.fit?'Идеальная плоская кромка по ширине помещается на дне. Это не проверка углов державки и боковых кромок. Для формы с наклонными гранями нужна отдельная чистовая обработка.':'Пластина шире дна канавки. С этой шириной заданное дно не получить без изменения инструмента или профиля. Строки «не входит» показывают недоступные уровни.';
+ var scale=Math.min(92/o.pitch,82/g.H),left=180-1.5*o.pitch*scale,y=49,baseY=y+g.H*scale,pts=[[left,y]],ends=left+3*o.pitch*scale;
+ for(var j=0;j<3;j++){var z=left+(j+.5)*o.pitch*scale+(g.H*(g.left-g.right)/2)*scale,actualLo=z-(o.floor/2+g.H*g.left)*scale,actualHi=z+(o.floor/2+g.H*g.right)*scale;pts.push([actualLo,y],[z-o.floor*scale/2,baseY],[z+o.floor*scale/2,baseY],[actualHi,y]);}pts.push([ends,y]);
+ E('scSvg').innerHTML='<path d="'+path(pts.concat([[ends,153],[left,153]]))+' Z" fill="#263947" stroke="#718699" stroke-width="1"/><path d="'+path(pts)+'" stroke="#62dea5" fill="none" stroke-width="2.5"/>'+txt(180,18,'P = '+fmt(o.pitch)+' мм','middle')+txt(180,176,'Ø вершины '+fmt(o.D)+'  /  Ø дна '+fmt(o.root),'middle')+txt(180,191,'Z →','middle');
+ });}
+function scTipUpdate(){attempt('scTipErr','scTipOut',function(){var g=screwTip({base:num('scTipBase'),end:num('scTipD'),angle:num('scTipA'),Z:num('scTipZ'),dir:Number(val('scTipDir'))});metric('scTipMetrics',[['Длина конуса по Z',fmt(g.L)+' мм',true],['Ø на торце',fmt(g.A.x)+' мм']]);pointRows('scTipRows',[['A · острие',g.A],['B · основание',g.B]]);});}
+function sUpdate(){var m=val('sMode');show('sVField',m==='rpm');show('sNField',m==='vc');simple('sError','sMetrics',function(){var g=speed({mode:m,D:num('sD'),V:num('sV'),N:num('sN'),F:num('sF'),L:num('sL')});metric('sMetrics',[['Обороты',fmt(g.n,1)+' об/мин',m==='rpm'],['Скорость резания',fmt(g.v,2)+' м/мин',m==='vc'],['Минутная подача',fmt(g.vf,2)+' мм/мин'],['Расчётное время',fmt(g.time,2)+' с']]);});}
+
+var ncIds=['ncC','ncK','ncR','ncD','ncP','ncT','ncS','ncTip','ncSpeed'];
+function ncContext(extra){var o={ctl:val('tcController'),p:Number(val('ncPrec')),f:num('ncFeed')};Object.keys(extra).forEach(function(k){o[k]=extra[k];});return o;}
+function ncRender(id,fn,info){
+ E(id+'Code').value='';E(id+'Status').textContent='';show(id+'Out',false);
+ try{var r=fn();E(id+'Code').value=r.join('\n');E(id+'Note').textContent=(val('tcController')==='fanuc'?'FANUC, система A. ':'HAAS. ')+info;show(id+'Out',true);}
+ catch(e){E(id+'Note').textContent=e.message;}
+}
+function ncChamfer(){ncRender('ncC',function(){
+ var g=chamfer({type:val('cType'),body:num('cBody'),face:num('cFace'),angle:num('cAng'),len:num('cLen'),width:num('cWidth'),solve:val('cSolve'),ref:val('cRef'),plane:val('cPlane'),th:num('cTh'),z:num('cZ'),dir:Number(val('cDir'))});
+ if(val('ncCPath')==='comp')g=lineComp(g.A,g.B,num('cNose'),val('cComp')==='center'?(val('cType')==='hole'?-1:1):0,num('cOffX'),num('cOffZ'));
+ return ncMake('line',ncContext({A:val('ncCDir')==='BA'?g.B:g.A,B:val('ncCDir')==='BA'?g.A:g.B}));
+ },'Начало — в комментарии. Для номинального контура проверьте компенсацию вершины, для смещённых точек — соответствие привязки.');}
+function ncCone(){ncRender('ncK',function(){var g=cone({x1:num('kX1'),z1:num('kZ1'),x2:num('kX2'),z2:num('kZ2'),angle:num('kA'),solve:val('kSolve'),sign:Number(val('kSign'))});return ncMake('line',ncContext(g));},'Движение от точки A к B; начальная точка должна быть занята отдельно.');}
+function ncRadius(){ncRender('ncR',function(){
+ var m=val('rMode'),g;
+ if(m==='points')g=tangentFillet({P:{x:num('rpX1'),z:num('rpZ1')},V:{x:num('rpXV'),z:num('rpZV')},Q:{x:num('rpX2'),z:num('rpZ2')},R:num('rpR')});
+ else if(m==='arc'){var a=arc({x1:num('rX1'),z1:num('rZ1'),x2:num('rX2'),z2:num('rZ2'),R:num('rRA'),side:Number(val('rSide'))});g={A:{x:a.A.x*2,z:a.A.z},B:{x:a.B.x*2,z:a.B.z},C:{x:a.C.x*2,z:a.C.z},R:a.R};}
+ else throw Error('Для G02/G03 нужны абсолютные X/Z. Выберите расчёт по точкам или дугу через две точки.');
+ if(val('ncRPath')==='comp')g=arcComp(g,num('rpNose'),Number(val('rpComp')),num('rpOffX'),num('rpOffZ'));
+ if(val('ncRDir')==='BA'){var a1=g.A;g.A=g.B;g.B=a1;}
+ return ncMake('arc',ncContext(g));
+ },'G18; направление дуги рассчитано по центру в плоскости Z–X/2. Не накладывайте компенсацию радиуса повторно.');}
+function ncDrill(){ncRender('ncD',function(){
+ var g=drill({D:num('dD'),a:num('dA'),L:num('dL'),extra:num('dExtra'),Z:num('dZ'),sign:Number(val('dSign'))});
+ return ncMake('drill',ncContext({f:num('ncDFeed'),mode:val('ncDMode'),face:num('dZ'),zstart:num('ncDStart'),zend:val('ncDRef')==='tip'?g.tipZ:g.fullZ,dir:Number(val('dSign')),peck:num('ncDPeck'),ret:num('ncDReturn')}));
+ },val('tcController')==='fanuc'?'G74 использует дробление стружки, не полный выход. Q в минимальных единицах; R — отскок. Для полного вывода сверла проверяйте технологию.':'G83 с R-плоскостью и Q в мм; проверьте Settings 22/52 и возврат. Для G01 отвод добавляется отдельно.');}
+function ncPart(){ncRender('ncP',function(){var g=part({L:num('pL'),W:num('pW'),q:num('pQ'),Z:num('pZ'),sign:Number(val('pSign'))});return ncMake('part',ncContext({z:g[val('ncPRef')],stock:num('ncPStock'),start:num('ncPStart'),end:num('ncPEnd'),mode:val('ncPMode'),f:num('ncPFeed'),peck:num('ncPPeck'),ret:num('ncPReturn')}));},val('tcController')==='fanuc'?'G75 P — радиальный шаг в минимальных единицах, R — отскок. Фрагмент не зажимает и не ловит деталь.':'G75 I — радиальный шаг в мм, отскок по Setting 22. Фрагмент не зажимает и не ловит деталь.');}
+function ncThread(){ncRender('ncT',function(){
+ var b=thread({D:num('tD'),P:num('tP'),n:num('tN'),rpm:num('tRpm')});
+ var stock=num('tStockD'),clear=val('tClearMode')==='auto'?(finite(stock)?threadApproach(stock,val('tType')==='internal',num('tRadClear')):NaN):num('tClearX');
+ var g=threadPath({z1:num('tZ1'),z2:num('tZ2'),lead:b.lead,inlet:num('tIn'),exit:num('tExit'),units:val('tUnits'),avIn:num('tAvailIn'),avOut:num('tAvailOut'),cut:num('tCutX'),clear:clear,type:val('tType'),offx:num('tOffX'),offz:num('tOffZ'),nose:num('tNose')});
+ assert(!g.warnings.length&&finite(g.clear)&&finite(g.X),'Проверьте X отвода и X резания, доступный вход и выход.');
+ return ncMake('thread',ncContext({confirm:val('ncTConfirm')==='yes',n:num('tN'),x:g.X,z1:g.start,z2:g.end,lead:b.lead}));
+ },'Одна синхронная проходка, не полный цикл. G32 не делает автоматический отвод. Проверьте канавку, синхронизацию и отмените режим следующей проверенной командой.');}
+function ncScrew(){ncRender('ncS',function(){
+ var o={D:num('scD'),root:num('scRoot'),pitch:num('scP'),n:num('scN'),floor:num('scW'),blade:num('scB'),left:num('scLeft'),right:num('scRight'),step:num('scStep'),len:num('scLen')},g=screwGroove(o);
+ var d=num('ncSLevel');assert(pos(d),'Введите глубину из таблицы радиальных уровней.');var row=g.rows.find(function(r){return Math.abs(r.depth-d)<1e-7;});assert(row&&row.min!==null,'Выберите доступный радиальный уровень из таблицы.');
+ assert(Math.abs(num('ncSZ2')-num('ncSZ1'))>=o.len-1e-8,'Расстояние между Z меньше длины цилиндрической резьбы, проверьте также заход и выход.');
+ return ncMake('thread',ncContext({confirm:val('ncSConfirm')==='yes',n:o.n,x:row.X,z1:num('ncSZ1'),z2:num('ncSZ2'),lead:g.lead}));
+ },'Один уровень, один проход. Z задаётся с учётом требуемой фазы и плоской кромки; автоматическое формирование наклонных граней, фаза следующих проходов и чистовой профиль не рассчитываются.');}
+function ncTip(){ncRender('ncTip',function(){var g=screwTip({base:num('scTipBase'),end:num('scTipD'),angle:num('scTipA'),Z:num('scTipZ'),dir:Number(val('scTipDir'))});return ncMake('line',ncContext({A:g.A,B:g.B}));},'Номинальный контур от острия к основанию; учесть вершину инструмента отдельно.');}
+function ncSpeed(){ncRender('ncSpeed',function(){var g=speed({mode:val('sMode'),D:num('sD'),V:num('sV'),N:num('sN'),F:num('sF'),L:num('sL')});return ncMake('speed',ncContext({mode:val('ncSpeedMode'),f:num('sF'),n:g.n,v:g.v,max:num('ncSpeedMax')}));},'Шпиндель не включается автоматически. G96 требует подтверждённого ограничения G50; G99 F — подача на оборот.');}
+function ncRefresh(){E('ncGlobalNote').textContent=val('tcController')==='fanuc'?'FANUC: система A, G74/G75 в две строки, G76 в две строки, P/Q в минимальных единицах.':'HAAS: G83, G75 и G76 с десятичными размерами; проверьте настройки стойки.';ncChamfer();ncCone();ncRadius();ncDrill();ncPart();ncThread();ncScrew();ncTip();ncSpeed();}
+function ncCopy(id){var box=E(id+'Code');if(!box.value)return;function fallback(){box.focus();box.select();if(box.setSelectionRange)box.setSelectionRange(0,box.value.length);try{if(document.execCommand('copy')){E(id+'Status').textContent='Скопировано';return;}}catch(e){}E(id+'Status').textContent='Скопируйте выделенный текст вручную.';}if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(box.value).then(function(){E(id+'Status').textContent='Скопировано';},fallback);else fallback();}
+ncIds.forEach(function(id){E(id+'Copy').addEventListener('click',function(){ncCopy(id);});});
+function ncWrap(fn,render){return function(){fn();render();};}
+cUpdate=ncWrap(cUpdate,ncChamfer);kUpdate=ncWrap(kUpdate,ncCone);rUpdate=ncWrap(rUpdate,ncRadius);dUpdate=ncWrap(dUpdate,ncDrill);pUpdate=ncWrap(pUpdate,ncPart);tPathUpdate=ncWrap(tPathUpdate,ncThread);scUpdate=ncWrap(scUpdate,ncScrew);scTipUpdate=ncWrap(scTipUpdate,ncTip);sUpdate=ncWrap(sUpdate,ncSpeed);
+on('ncCPath ncCDir',ncChamfer);on('ncRPath ncRDir',ncRadius);on('ncDMode ncDFeed ncDStart ncDPeck ncDReturn ncDRef',ncDrill);on('ncPMode ncPRef ncPStock ncPStart ncPEnd ncPFeed ncPPeck ncPReturn',ncPart);on('ncTConfirm',ncThread);on('ncSLevel ncSZ1 ncSZ2 ncSConfirm',ncScrew);on('ncSpeedMode ncSpeedMax',ncSpeed);
+on('ncFeed',ncRefresh);on('ncPrec',function(){set('tcCycleConfirm','no');ncRefresh();tcUpdate();});
+
+on('cBody cFace cAng cRef cLen cWidth cSolve cPlane cTh cZ cDir cPrec cComp cNose cOffX cOffZ',cUpdate);on('cType',applyPreset);E('cSlider').addEventListener('input',function(){set('cAng',val('cSlider'));cUpdate();});
+ E('cReset').onclick=function(){set('cComp','nom');set('cNose','0');set('cOffX','0');set('cOffZ','0');applyPreset();};
+ E('cReverse').onclick=function(){reversed=!reversed;cUpdate();};
+ E('cCopy').onclick=function(){if(!copyText)return;function fallback(){var el=document.createElement('textarea');el.value=copyText;el.setAttribute('readonly','');el.style.position='fixed';el.style.top='10px';document.body.appendChild(el);el.select();el.setSelectionRange(0,el.value.length);var ok=false;try{ok=document.execCommand('copy');}catch(e){}if(ok){document.body.removeChild(el);E('copyStatus').textContent='Скопировано';}else{el.style.position='static';el.style.width='100%';E('copyStatus').textContent='Выделите и скопируйте текст вручную.';}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(copyText).then(function(){E('copyStatus').textContent='Скопировано';},fallback);}else fallback();};
+ on('kSolve kX1 kZ1 kX2 kZ2 kA kSign',kUpdate);on('rMode rR rA rX1 rZ1 rX2 rZ2 rRA rSide rC rH rpX1 rpZ1 rpXV rpZV rpX2 rpZ2 rpR rpComp rpNose rpOffX rpOffZ',rUpdate);on('dD dA dL dExtra dZ dSign',dUpdate);on('pL pW pQ pZ pSign',pUpdate);on('tD tP tN tRpm',function(){tUpdate();tPathUpdate();});on('tType tZ1 tZ2 tIn tExit tUnits tAvailIn tAvailOut tCutX tClearMode tStockD tRadClear tClearX tOffX tOffZ tNose',tPathUpdate);on('sMode sD sV sN sF sL',sUpdate);on('scD scRoot scP scN scW scB scLeft scRight scStep scLen',scUpdate);on('scTipBase scTipD scTipA scTipZ scTipDir',scTipUpdate);
+ var tabs=document.querySelectorAll('[data-tab]');Array.prototype.forEach.call(tabs,function(b){b.addEventListener('click',function(){Array.prototype.forEach.call(tabs,function(t){var active=t===b;t.setAttribute('aria-selected',active?'true':'false');show(t.getAttribute('data-tab'),active);});});});
+function tcClassLists(){
+ var gost=val('tcStd')==='gost',inner=val('tcType')==='internal',letters=gost?(inner?'EFGH':'defgh'):(inner?'GH':'abcdefgh'),def=inner?'6H':'6g';
+ var p=inner?(gost?[4,5,6,7,8,9]:[4,5,6,7,8]):(gost?[3,4,5,6,7,8,9,10]:[3,4,5,6,7,8,9]),c=inner?[4,5,6,7,8]:[4,6,8];
+ [['tcPitchClass',p],['tcCrestClass',c]].forEach(function(pair){
+ var prev=val(pair[0]),codes=[];pair[1].forEach(function(i){letters.split('').forEach(function(l){codes.push(String(i)+l);});});
+ E(pair[0]).innerHTML=codes.map(function(v){return '<option value="'+v+'">'+v+'</option>';}).join('');
+ set(pair[0],codes.indexOf(prev)>=0?prev:def);
+ });}
+function tcStdChanged(){
+ var s=val('tcStd'),ang={gost:60,iso:60,metriccustom:60,un:60,bsp:55,npt:60,whit:55,tr:30,acme:29,other:60}[s];set('tcAngle',ang);
+ if(s==='gost'||s==='iso'||s==='metriccustom')set('tcMethod','basic');else set('tcMethod','offset');
+ if(s==='gost'||s==='iso')set('tcShape','cyl');
+ if(s==='un'||s==='bsp'||s==='npt'||s==='whit')set('tcUnit','tpi');else set('tcUnit','mm');tcClassLists();tcUpdate();
+}
+function tcTypeChanged(){var inner=val('tcType')==='internal';tcClassLists();set('tcPitchClass',inner?'6H':'6g');set('tcCrestClass',inner?'6H':'6g');tcUpdate();}
+function tcGaugeUpdate(){
+ var g=val('tcGauge'),inside=val('tcType')==='internal';
+ E('tcGaugeNote').textContent=g==='tight'?'Если причина именно в среднем диаметре, '+(inside?'увеличение':'уменьшение')+' X углубляет резьбу. Сначала исключите неверный шаг, профиль, заусенцы, конусность и дефекты. Числовую поправку определяйте по измерению, не по калибру.':g==='loose'?'Если подтверждён выход среднего Ø за предел материала, дальнейшая резка только ухудшит размер. Проверьте калибр и детали; не пытайтесь исправить дополнительным съёмом.':g==='ok'?'Сохраните фактический X, корректор и инструмент для повторения партии. Критерии ПР/НЕ — по конкретному стандарту и калибру.':'Измерьте средний диаметр подходящим методом; калибр сам по себе не показывает числовую поправку.';
+}
+
+function tcRenderCycle(g,o){
+ var ctl=val('tcController');
+ show('tcFanucOptions',ctl==='fanuc');show('tcHaasOptions',ctl==='haas');
+ show('tcCycleOut',false);E('tcCycleCode').value='';E('tcCopyNote').textContent='';
+ var selected=val('tcCycleAngle'),ang=selected==='auto'?((o.std==='gost'||o.std==='iso'||o.std==='metriccustom')?60:o.angle):Number(selected);
+ var args={controller:ctl,n:o.n,confirm:val('tcCycleConfirm')==='yes',zstart:num('tcCycleZStart'),zend:num('tcCycleZEnd'),inc:Math.pow(10,-num('ncPrec')),min:num('tcCycleMin'),finish:o.finish,first:num('tcCycleFirst'),cap:o.cap,clear:num('tcClearance'),angle:ang,repeats:num('tcFanucRepeats'),chamfer:num('tcFanucChamfer'),haasMethod:num('tcHaasMethod')};
+ try{
+  var c=cycleDraft(g,args);
+  E('tcCycleError').textContent='';
+  metric('tcCycleMetrics',[['X старта цикла',fmt(c.xApproach,4),true],['X первого врезания (расчёт по глубине)',fmt(c.firstX,4)],['X конечной глубины',fmt(c.xEnd,4),true],['Высота от измеренной поверхности (радиус)',fmt(c.k,4)],['Z старта / конца',fmt(c.zs,4)+' / '+fmt(c.ze,4)],['Подача F (ход)',fmt(c.lead,4)]]);
+  var note='Черновик: стартовую точку надо занять отдельной проверенной траекторией. Таблица выше — отдельный расчёт, число проходов G76 определяет стойка. Проверьте действительное направление вращения и резания.';
+  if(o.method==='basic')note+=' X конца оценочный: не запускайте до проверки по карте пластины / пробной детали.';
+  if(Math.abs(c.lead-g.lead)>1e-8)note+=' Ход округлён: убедитесь в допуске шага/единицах.';
+  if(ctl==='haas')note+=' Сверьте Setting 86 = '+fmt(c.finish,4)+' и 99 = '+fmt(c.min,4)+' мм, а также 95/96 и режим выходной фаски.';
+  E('tcCycleNote').textContent=note;E('tcCycleCode').value=c.code;show('tcCycleOut',true);
+ }catch(e){E('tcCycleError').textContent=e.message;}
+}
+E('tcCycleCopy').addEventListener('click',function(){
+ var box=E('tcCycleCode');if(!box.value)return;
+ function manual(){box.focus();box.select();if(box.setSelectionRange)box.setSelectionRange(0,box.value.length);try{if(document.execCommand('copy')){E('tcCopyNote').textContent='Скопировано';return;}}catch(e){}E('tcCopyNote').textContent='Выделите и скопируйте код вручную.';}
+ if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(box.value).then(function(){E('tcCopyNote').textContent='Скопировано';},manual);else manual();
+});
+
+function tcUpdate(){
+ E('tcCycleCode').value='';show('tcCycleOut',false);
+ var s=val('tcStd'),a=s==='iso'||s==='gost',inner=val('tcType')==='internal',m=val('tcMethod');
+ show('tcAuto',a);show('tcManual',!a);show('tcTaper',!a&&val('tcShape')==='taper');show('tcRadiusLabel',m==='v');show('tcOffsetLabel',m==='offset');show('tcCal',m==='cal');
+ E('tcClassHint').textContent=(s==='gost'?'ГОСТ: ':'ISO: ')+(inner?(s==='gost'?'средний Ø 4–9, вершины 4–8, буквы E F G H.':'средний Ø и вершины 4–8, буквы G H.'):(s==='gost'?'средний Ø 3–10, вершины 4/6/8, буквы d e f g h.':'средний Ø 3–9, вершины 4/6/8, буквы a b c d e f g h.'))+' Не каждое сочетание задано для любого размера.';
+ tcGaugeUpdate();
+ attempt('tcError','tcResult',function(){
+ var o={type:val('tcType'),std:s,D:num('tcD'),P:num('tcP'),unit:val('tcUnit'),stock:num('tcStock'),n:num('tcN'),pc:val('tcPitchClass'),cc:val('tcCrestClass'),min:num('tcMin'),max:num('tcMax'),cmin:num('tcCMin'),cmax:num('tcCMax'),angle:num('tcAngle'),shape:val('tcShape'),zref:num('tcZref'),z1:num('tcZ1'),z2:num('tcZ2'),slope:num('tcSlope'),method:m,radius:num('tcRadius'),offset:num('tcOffset'),trialX:num('tcTrialX'),trialMid:num('tcTrialMid'),target:num('tcTarget'),corr:num('tcCorr'),cap:num('tcCap'),finish:num('tcFinish'),count:num('tcCount')};
+ var g=tcPlan(o),l=g.L,range=function(a,b){return fmt(a)+'–'+fmt(b);};
+ metric('tcLimits',[[inner?'Средний Ø D₂, min–max':'Средний Ø d₂, min–max',range(l.pmin,l.pmax),true],[inner?'Малый Ø D₁, min–max':'Наружный Ø d, min–max',range(l.cmin,l.cmax)],[inner?'Целевой D₂':'Целевой d₂',fmt(g.target,4),true],['Допуск среднего Ø',fmt(l.pmax-l.pmin,4)+' мм']]);
+ metric('tcMetrics',[['X поверхности заготовки (касание)',fmt(g.start),true],['X последнего прохода'+(m==='basic'?' ≈':''),fmt(g.end),true],['Глубина по радиусу',fmt(g.depth,4)+' мм'],['Число проходов',String(g.rows.length)],['Шаг / ход',fmt(g.P)+' / '+fmt(g.lead)+' мм'],[g.taper?'X полного профиля на Z начала':'Первый проход X',fmt(g.taper?g.end+g.z1:g.rows[0].x)]]);
+ E('tcWarn').textContent=g.warnings.join(' ')||'Проверьте размеры, привязку и траектории на пробной детали.';
+ E('tcRows').innerHTML=g.rows.map(function(r,i){return '<tr><td>'+(i+1)+(i===g.rows.length-1?' • финиш':'')+'</td><td class="mono">'+fmt(r.x,4)+'</td><td class="mono">'+fmt(r.cut,4)+'</td><td class="mono">'+(g.taper?fmt(r.x+g.z2,4):'—')+'</td></tr>';}).join('');
+ var X0=28,X1=332,y0=104,yy=22,pts=g.rows.map(function(r,i){return [X0+(X1-X0)*(i+1)/g.rows.length,y0-(y0-yy)*r.depth/g.depth];});
+ E('tcSvg').innerHTML=seg(X0,y0,X1,y0,'#718699',1)+seg(X0,yy,X1,yy,'#718699',1,true)+'<path d="'+path([[X0,y0]].concat(pts))+'" fill="none" stroke="#62dea5" stroke-width="2.5"/>'+dot(X1,yy)+txt(X0,15,'Глубина по радиусу')+txt(X0,126,'0')+txt(X1,15,fmt(g.depth,4)+' мм','end')+txt(X1,126,'Проход '+g.rows.length,'end');
+ attempt('tcApproachError','tcApproachOut',function(){
+ var radial=num('tcClearance'),ap=threadApproach(g.start,g.inner,radial);
+ if(g.taper){assert(ap+Math.min(g.z1,g.z2)>0,'Подход на конусе даёт неположительный X.');metric('tcApproachMetrics',[['X подхода при Z начала',fmt(ap+g.z1,4),true],['X первого прохода при Z начала',fmt(g.rows[0].x+g.z1,4)],['X отвода при Z конца',fmt(ap+g.z2,4)]]);}
+ else metric('tcApproachMetrics',[['Начальный X подхода / отвода',fmt(ap,4),true],['Первый расчётный проход X',fmt(g.rows[0].x,4),true]]);
+ });
+ tcRenderCycle(g,o);
+ E('tcFanuc').textContent='Справка для резьбового цикла: подача за оборот F = '+fmt(g.lead,5)+' мм; радиальная глубина от фактической заготовки = '+fmt(g.depth,4)+' мм; первый съём = '+fmt(g.rows[0].cut,4)+' мм; чистовой припуск = '+fmt(o.finish,4)+' мм. Это не готовые поля G76: формат, высота профиля, вылет, выход и единицы зависят от стойки и цикла. Не переносите автоматически в УП.';
+ show('tcUsePath',(a||s==='metriccustom')&&!g.taper);
+ E('tcUsePath').onclick=function(){set('tD',o.D);set('tP',g.P);set('tN',o.n);set('tType',o.type);set('tCutX',g.end.toFixed(4));set('tOffX','0');set('tStockD',g.start.toFixed(4));set('tRadClear',val('tcClearance'));set('tClearMode','auto');tUpdate();tPathUpdate();Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'),function(b){var active=b.getAttribute('data-tab')==='thread';b.setAttribute('aria-selected',active?'true':'false');show(b.getAttribute('data-tab'),active);});};
+ });
+}
+on('tcController',function(){set('tcCycleConfirm','no');set('ncTConfirm','no');set('ncSConfirm','no');ncRefresh();tcUpdate();});
+on('tcClearance tcCycleZStart tcCycleZEnd tcCycleMin tcCycleFirst tcCycleAngle tcFanucRepeats tcFanucChamfer tcHaasMethod tcCycleConfirm tcD tcP tcUnit tcStock tcN tcHand tcPitchClass tcCrestClass tcManualClass tcAngle tcMin tcMax tcCMin tcCMax tcShape tcZref tcSlope tcZ1 tcZ2 tcMethod tcRadius tcOffset tcTrialX tcTrialMid tcTarget tcCorr tcCap tcFinish tcCount',tcUpdate);
+on('tcType',tcTypeChanged);on('tcStd',tcStdChanged);on('tcGauge',tcGaugeUpdate);
+tcClassLists();tcUpdate();
+
+ cUpdate();kUpdate();rUpdate();dUpdate();pUpdate();tUpdate();tPathUpdate();sUpdate();scUpdate();scTipUpdate();ncRefresh();show('jswarning',false);
+})();
+</script>
+</body></html>
